@@ -175,7 +175,7 @@
       "id": 4,
       "type": "table",
       "title": "Cost and pellets per day / month",
-      "description": "One row per day; switches to one row per month when the time range is longer than 62 days.",
+      "description": "Pellet consumption, cost and average measured outside temperature per day. Ranges longer than 62 days show monthly values.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -201,6 +201,14 @@
               { "id": "unit", "value": "masskg" },
               { "id": "decimals", "value": 1 }
             ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Avg outside temp." },
+            "properties": [
+              { "id": "unit", "value": "celsius" },
+              { "id": "decimals", "value": 1 },
+              { "id": "noValue", "value": "-" }
+            ]
           }
         ]
       },
@@ -220,7 +228,9 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "WITH p AS (SELECT CASE WHEN $__timeTo()::timestamptz - $__timeFrom()::timestamptz > interval '62 days' THEN 'month' ELSE 'day' END AS unit), d AS (SELECT m.recorded_at, m.value_num - lag(m.value_num) OVER (ORDER BY m.recorded_at) AS delta FROM metric m, p WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'total_consumption') AND m.recorded_at > date_trunc(p.unit, $__timeFrom()::timestamptz, 'Europe/Vienna') - interval '1 hour' AND m.recorded_at <= $__timeTo()::timestamptz) SELECT to_char(date_trunc(p.unit, d.recorded_at, 'Europe/Vienna') AT TIME ZONE 'Europe/Vienna', CASE p.unit WHEN 'month' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END) AS \"Period\", sum(CASE WHEN delta > 0 THEN delta ELSE 0 END) * ${kg_price} AS \"Cost (EUR)\", sum(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS \"Pellets (kg)\" FROM d, p WHERE d.recorded_at >= date_trunc(p.unit, $__timeFrom()::timestamptz, 'Europe/Vienna') GROUP BY 1 ORDER BY 1"
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH time_range AS (\n  SELECT $__timeFrom()::timestamptz AS range_start, $__timeTo()::timestamptz AS range_end\n), bucket_size AS (\n  SELECT CASE WHEN range_end - range_start > interval '62 days' THEN 'month' ELSE 'day' END AS unit,\n         range_start, range_end\n  FROM time_range\n), bounds AS (\n  SELECT unit, date_trunc(unit, range_start, 'Europe/Vienna') AS period_start, range_end\n  FROM bucket_size\n), pellet_readings AS (\n  SELECT m.recorded_at, m.value_num - lag(m.value_num) OVER (ORDER BY m.recorded_at) AS delta\n  FROM metric m CROSS JOIN bounds\n  WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'total_consumption')\n    AND m.recorded_at > bounds.period_start - interval '1 hour'\n    AND m.recorded_at <= bounds.range_end\n), pellets AS (\n  SELECT date_trunc(bounds.unit, recorded_at, 'Europe/Vienna') AS period,\n         sum(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS kg\n  FROM pellet_readings CROSS JOIN bounds\n  WHERE recorded_at >= bounds.period_start\n  GROUP BY 1\n), outside_temperature AS (\n  SELECT date_trunc(bounds.unit, m.recorded_at, 'Europe/Vienna') AS period, avg(m.value_num) AS temperature\n  FROM metric m CROSS JOIN bounds\n  WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'outside_temperature')\n    AND m.recorded_at BETWEEN bounds.period_start AND bounds.range_end\n  GROUP BY 1\n)\nSELECT to_char(pellets.period AT TIME ZONE 'Europe/Vienna', CASE bounds.unit WHEN 'month' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END) AS \"Period\",\n       pellets.kg AS \"Pellets (kg)\",\n       pellets.kg * ${kg_price} AS \"Cost (EUR)\",\n       outside_temperature.temperature AS \"Avg outside temp.\"\nFROM pellets CROSS JOIN bounds\nLEFT JOIN outside_temperature ON outside_temperature.period = pellets.period\nORDER BY pellets.period"
         }
       ]
     },
@@ -444,6 +454,40 @@
       ]
     },
     {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Heating circuit flow temperature (°C)",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"Flow temperature\" FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'flow_temperature') AND $__timeFilter(m.recorded_at) ORDER BY m.recorded_at"
+        }
+      ]
+    },
+    {
       "id": 11,
       "type": "timeseries",
       "title": "Heat output (kWh per hour = average kW)",
@@ -451,7 +495,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 45
       },
       "datasource": {
         "type": "postgres",

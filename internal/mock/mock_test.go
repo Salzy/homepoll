@@ -28,16 +28,29 @@ func TestCounterMonotonic(t *testing.T) {
 }
 
 func TestGaugeInRange(t *testing.T) {
-	m := New()
-	cfg := db.Configuration{Name: "boiler_temperature", Type: "numeric"}
-	for i := 0; i < 50; i++ {
-		v, _ := m.Value(cfg)
-		f, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			t.Fatalf("ParseFloat(%q): %v", v, err)
-		}
-		if f < 60 || f > 80 {
-			t.Fatalf("boiler_temperature out of range: %v", f)
-		}
+	for _, measurement := range []struct {
+		name             string
+		minimum, maximum float64
+	}{
+		{"boiler_temperature", 60, 80},
+		{"flow_temperature", 25, 55},
+	} {
+		t.Run("should generate plausible "+measurement.name+" values", func(t *testing.T) {
+			generator := New()
+			configuration := db.Configuration{Name: measurement.name, Type: "numeric"}
+			for range 50 {
+				value, err := generator.Value(configuration)
+				if err != nil {
+					t.Fatalf("Value: %v", err)
+				}
+				temperature, err := strconv.ParseFloat(value, 64)
+				if err != nil {
+					t.Fatalf("ParseFloat(%q): %v", value, err)
+				}
+				if temperature < measurement.minimum || temperature > measurement.maximum {
+					t.Fatalf("temperature out of range: %v", temperature)
+				}
+			}
+		})
 	}
 }

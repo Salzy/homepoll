@@ -49,6 +49,8 @@ func (m *Mock) Value(cfg db.Configuration) (string, error) {
 		return m.tick(cfg.Name, float64(rand.Intn(2))), nil
 	case "boiler_temperature":
 		return gauge(60, 80), nil
+	case "flow_temperature":
+		return gauge(25, 55), nil
 	case "boiler_pressure":
 		return gauge(1.2, 1.8), nil
 	case "heat_energy":

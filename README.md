@@ -55,6 +55,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | `outside_temperature`                               | HEATER | C    | 300          |
 | `boiler_mode` (text)                                | HEATER | -    | 60           |
 | `boiler_temperature`                                | HEATER | C    | 60           |
+| `flow_temperature`                                  | HEATER | C    | 60           |
 | `boiler_pressure`                                   | HEATER | bar  | 60           |
 | `requested_power` (0 while idle)                    | HEATER | kW   | 60           |
 | `exhaust_fan`                                       | HEATER | rpm  | 60           |
@@ -76,7 +77,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 ## Grafana
 
-Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, cost) and **Power** (daily and 15-minute consumption, cost).
+Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days.
 
 ## MCP server
 

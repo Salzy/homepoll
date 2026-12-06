@@ -93,11 +93,16 @@ func TestListConfigurations(t *testing.T) {
 			c.Description.String,
 		)
 	}
+	if flow := byName["flow_temperature"]; flow.Unit.String != "C" || flow.PollInterval != 60 {
+		t.Errorf("flow_temperature = {unit:%q interval:%d}, want C and 60 s",
+			flow.Unit.String, flow.PollInterval)
+	}
 
 	want := []struct {
 		name, module, typ, path string
 	}{
 		{"boiler_temperature", "HEATER", "numeric", "/264/10891/0/0/12161"},
+		{"flow_temperature", "HEATER", "numeric", "/264/10101/0/0/12241"},
 		{"boiler_mode", "HEATER", "text", "/264/10891/0/0/12000"},
 		{"heat_energy", "HEATER", "numeric", "/264/10891/14877/0/2273"},
 		{"requested_power", "HEATER", "numeric", "/264/10891/0/0/12077"},

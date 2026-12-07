@@ -41,9 +41,27 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.4"
+      - name: Build collectors for the rollback test
+        shell: bash
+        env:
+          PREVIOUS_COMMIT: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$PREVIOUS_COMMIT" || "$PREVIOUS_COMMIT" =~ ^0+$ ]]; then
+            exit 0
+          fi
+          previous_source=$(mktemp -d)
+          git archive "$PREVIOUS_COMMIT" | tar -x -C "$previous_source"
+          (cd "$previous_source" && go build -o "$RUNNER_TEMP/previous-collector" ./cmd/collector)
+          go build -o "$RUNNER_TEMP/candidate-collector" ./cmd/collector
+          {
+            printf 'PREVIOUS_COLLECTOR_BINARY=%s/previous-collector\n' "$RUNNER_TEMP"
+            printf 'CANDIDATE_COLLECTOR_BINARY=%s/candidate-collector\n' "$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
       - run: go vet ./...
       - run: make test-all
         env:

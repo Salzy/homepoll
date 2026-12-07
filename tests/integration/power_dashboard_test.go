@@ -89,7 +89,7 @@ INSERT INTO metric (configuration_id, recorded_at, value_num) VALUES
 
 			reportTime := dayEnd.Add(12 * time.Hour)
 			replacements := strings.NewReplacer("now()", "$1::timestamptz", "${kwh_price}", "0.25")
-			query := replacements.Replace(dashboardPanelQuery(t, "power", 1))
+			query := replacements.Replace(dashboardPanelQuery(t, "power", 1, "A"))
 			var consumption, cost sql.NullFloat64
 			var coverage string
 			if err := transaction.QueryRowContext(queryContext, query, reportTime).

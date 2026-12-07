@@ -300,12 +300,18 @@ func TestUpsertPowerMetrics(t *testing.T) {
 			t.Fatalf("write power readings: %v", err)
 		}
 	}
-	if err := queries.UpsertPowerMetrics(queryContext, []db.InsertMetricParams{{
-		RecordedAt:      fourthInterval,
-		ConfigurationID: configurationIdentifier,
-		ValueText:       sql.NullString{String: "invalid", Valid: true},
-	}}); err != nil {
-		t.Fatalf("write nonnumeric power reading: %v", err)
+	if err := queries.UpsertPowerMetrics(queryContext, []db.InsertMetricParams{
+		reading(firstInterval, math.NaN()),
+		reading(secondInterval, math.Inf(1)),
+		reading(thirdInterval, math.Inf(-1)),
+		{
+			RecordedAt:      fourthInterval,
+			ConfigurationID: configurationIdentifier,
+			ValueText:       sql.NullString{String: "invalid", Valid: true},
+		},
+		reading(fourthInterval.Add(-time.Minute), math.NaN()),
+	}); err != nil {
+		t.Fatalf("write invalid power readings: %v", err)
 	}
 	stored, err := queries.ListReadings(queryContext, db.ListReadingsParams{
 		ConfigurationID: configurationIdentifier,

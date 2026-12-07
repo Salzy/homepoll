@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"slices"
@@ -83,31 +84,33 @@ func Fetch(
 	if err := json.UnmarshalRead(resp.Body, &records); err != nil {
 		return nil, fmt.Errorf("power: decode response: %w", err)
 	}
-	return readings(records)
+	return readings(records), nil
 }
 
-// readings keeps the first available value for each instant on days with consumption.
-func readings(records []profileRecord) ([]collector.Reading, error) {
+// readings keeps the first valid value for each instant on days with consumption.
+func readings(records []profileRecord) []collector.Reading {
 	result := make([]collector.Reading, 0, len(records))
 	seen := make(map[time.Time]struct{}, len(records))
 	daysWithConsumption := make(map[string]bool)
+	invalidCount := 0
 	for _, record := range records {
 		if strings.TrimSpace(record.Quality) == unavailableQuality {
 			continue
 		}
+		value := strings.ReplaceAll(strings.TrimSpace(record.Wert), ",", ".")
+		consumption, parseError := strconv.ParseFloat(value, 64)
 		recordedAt, err := recordTime(record.Datum, record.Uhrzeit, record.UTC)
-		if err != nil {
-			return nil, fmt.Errorf("power: %w", err)
+		if parseError != nil || math.IsNaN(consumption) || math.IsInf(consumption, 0) ||
+			err != nil {
+			invalidCount++
+			continue
 		}
 		instant := recordedAt.UTC()
 		if _, exists := seen[instant]; exists {
 			continue
 		}
 		seen[instant] = struct{}{}
-		value := strings.ReplaceAll(record.Wert, ",", ".")
-		consumption, parseError := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if parseError == nil && consumption != 0 &&
-			!math.IsNaN(consumption) && !math.IsInf(consumption, 0) {
+		if consumption != 0 {
 			daysWithConsumption[recordedAt.Format(time.DateOnly)] = true
 		}
 		result = append(result, collector.Reading{
@@ -115,9 +118,12 @@ func readings(records []profileRecord) ([]collector.Reading, error) {
 			RecordedAt: recordedAt,
 		})
 	}
+	if invalidCount > 0 {
+		log.Printf("power: skipped %d invalid readings", invalidCount)
+	}
 	return slices.DeleteFunc(result, func(reading collector.Reading) bool {
 		return !daysWithConsumption[reading.RecordedAt.Format(time.DateOnly)]
-	}), nil
+	})
 }
 
 // recordTime builds a sample's instant from date, time and hour offset ("+2").

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -99,7 +100,7 @@ func (queries *Queries) InsertMetrics(ctx context.Context, args []InsertMetricPa
 	return queries.writeMetrics(ctx, args, "DO NOTHING")
 }
 
-// UpsertPowerMetrics stores POWER readings, replacing existing values with numeric corrections.
+// UpsertPowerMetrics stores finite POWER readings, including corrections to existing values.
 // Parameters:
 //   - ctx: cancellation/deadline for the statement.
 //   - readings: POWER readings with unique timestamps for each configuration.
@@ -109,10 +110,17 @@ func (queries *Queries) UpsertPowerMetrics(
 	ctx context.Context,
 	readings []InsertMetricParams,
 ) error {
-	return queries.writeMetrics(ctx, readings, `DO UPDATE
+	validReadings := make([]InsertMetricParams, 0, len(readings))
+	for _, reading := range readings {
+		if reading.ValueNum.Valid && !math.IsNaN(reading.ValueNum.Float64) &&
+			!math.IsInf(reading.ValueNum.Float64, 0) {
+			reading.ValueText = sql.NullString{}
+			validReadings = append(validReadings, reading)
+		}
+	}
+	return queries.writeMetrics(ctx, validReadings, `DO UPDATE
 SET value_num = EXCLUDED.value_num, value_text = NULL
-WHERE EXCLUDED.value_num IS NOT NULL
-  AND (metric.value_num IS DISTINCT FROM EXCLUDED.value_num OR metric.value_text IS NOT NULL)`)
+WHERE metric.value_num IS DISTINCT FROM EXCLUDED.value_num OR metric.value_text IS NOT NULL`)
 }
 
 func (queries *Queries) writeMetrics(

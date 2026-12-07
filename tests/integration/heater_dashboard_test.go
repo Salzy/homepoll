@@ -3,8 +3,6 @@ package integration
 import (
 	"context"
 	"database/sql"
-	"encoding/json/v2"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -42,7 +40,7 @@ JOIN configuration ON configuration.name = readings.name AND configuration.modul
 		temperature sql.NullFloat64
 	}
 	query := strings.NewReplacer("$__timeFrom()", "$1", "$__timeTo()", "$2", "${kg_price}", "0.50").
-		Replace(heaterPanelQuery(t, 4))
+		Replace(dashboardPanelQuery(t, "heater", 4))
 	rangeStart := time.Date(2099, time.July, 31, 12, 0, 0, 0, time.UTC)
 	for _, testCase := range []struct {
 		name     string
@@ -112,7 +110,7 @@ WHERE configuration.module = 'HEATER' AND configuration.name = 'heat_energy'`, s
 		"$__timeFrom()", "$1",
 		"$__timeTo()", "$2",
 		"$__timeFilter(recorded_at)", "recorded_at BETWEEN $1::timestamptz AND $2::timestamptz",
-	).Replace(heaterPanelQuery(t, 11))
+	).Replace(dashboardPanelQuery(t, "heater", 11))
 	rows, operationError := transaction.QueryContext(
 		queryContext,
 		query,
@@ -161,31 +159,4 @@ WHERE configuration.module = 'HEATER' AND configuration.name = 'heat_energy'`, s
 	if operationError := rows.Err(); operationError != nil {
 		t.Fatalf("read heat output: %v", operationError)
 	}
-}
-
-// heaterPanelQuery reads the query for a panel with one target in the heater dashboard.
-func heaterPanelQuery(t *testing.T, panelID int) string {
-	t.Helper()
-	contents, err := os.ReadFile("../../grafana/dashboards/homepoll-heater.json")
-	if err != nil {
-		t.Fatalf("read heater dashboard: %v", err)
-	}
-	var dashboard struct {
-		Panels []struct {
-			ID      int `json:"id"`
-			Targets []struct {
-				RawSQL string `json:"rawSql"`
-			} `json:"targets"`
-		} `json:"panels"`
-	}
-	if err := json.Unmarshal(contents, &dashboard); err != nil {
-		t.Fatalf("parse heater dashboard: %v", err)
-	}
-	for _, panel := range dashboard.Panels {
-		if panel.ID == panelID && len(panel.Targets) == 1 && panel.Targets[0].RawSQL != "" {
-			return panel.Targets[0].RawSQL
-		}
-	}
-	t.Fatalf("heater dashboard query for panel %d is missing", panelID)
-	return ""
 }

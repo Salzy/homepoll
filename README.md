@@ -77,7 +77,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 ## Grafana
 
-Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days.
+Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days. Heat output is the average power between energy readings, with gaps for counter resets and intervals over 22.5 minutes at the default polling rate.
 
 ## MCP server
 

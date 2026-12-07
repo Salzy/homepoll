@@ -42,7 +42,7 @@ JOIN configuration ON configuration.name = readings.name AND configuration.modul
 		temperature sql.NullFloat64
 	}
 	query := strings.NewReplacer("$__timeFrom()", "$1", "$__timeTo()", "$2", "${kg_price}", "0.50").
-		Replace(heaterCostTableQuery(t))
+		Replace(heaterPanelQuery(t, 4))
 	rangeStart := time.Date(2099, time.July, 31, 12, 0, 0, 0, time.UTC)
 	for _, testCase := range []struct {
 		name     string
@@ -94,8 +94,77 @@ JOIN configuration ON configuration.name = readings.name AND configuration.modul
 	}
 }
 
-// heaterCostTableQuery reads the query from the provisioned heater dashboard.
-func heaterCostTableQuery(t *testing.T) string {
+func TestHeatOutputGraph(t *testing.T) {
+	queryContext := context.Background()
+	transaction := beginTx(queryContext, t, openTestDB(t))
+	start := time.Date(2099, time.July, 10, 0, 0, 0, 0, time.UTC)
+	_, operationError := transaction.ExecContext(queryContext, `
+INSERT INTO metric (configuration_id, recorded_at, value_num)
+SELECT configuration.id, $1::timestamptz + samples.minutes * interval '1 minute', samples.energy
+FROM (VALUES (-10, 100), (5, 103), (25, 107), (55, 130), (70, 132), (85, 2),
+             (100, 2), (115, 5), (130, 9)) AS samples (minutes, energy)
+CROSS JOIN configuration
+WHERE configuration.module = 'HEATER' AND configuration.name = 'heat_energy'`, start)
+	if operationError != nil {
+		t.Fatalf("seed heat meter readings: %v", operationError)
+	}
+	query := strings.NewReplacer(
+		"$__timeFrom()", "$1",
+		"$__timeTo()", "$2",
+		"$__timeFilter(recorded_at)", "recorded_at BETWEEN $1::timestamptz AND $2::timestamptz",
+	).Replace(heaterPanelQuery(t, 11))
+	rows, operationError := transaction.QueryContext(
+		queryContext,
+		query,
+		start,
+		start.Add(2*time.Hour),
+	)
+	if operationError != nil {
+		t.Fatalf("query heat output: %v", operationError)
+	}
+	defer rows.Close()
+
+	for _, expected := range []struct {
+		minutes int
+		power   sql.NullFloat64
+	}{
+		{5, sql.NullFloat64{Float64: 12, Valid: true}},
+		{25, sql.NullFloat64{Float64: 12, Valid: true}},
+		{55, sql.NullFloat64{}},
+		{70, sql.NullFloat64{Float64: 8, Valid: true}},
+		{85, sql.NullFloat64{}},
+		{100, sql.NullFloat64{Float64: 0, Valid: true}},
+		{115, sql.NullFloat64{Float64: 12, Valid: true}},
+	} {
+		if !rows.Next() {
+			t.Fatalf("missing heat output at minute %d: %v", expected.minutes, rows.Err())
+		}
+		var recordedAt time.Time
+		var power sql.NullFloat64
+		if operationError := rows.Scan(&recordedAt, &power); operationError != nil {
+			t.Fatalf("scan heat output: %v", operationError)
+		}
+		wantTime := start.Add(time.Duration(expected.minutes) * time.Minute)
+		if !recordedAt.Equal(wantTime) || power != expected.power {
+			t.Errorf(
+				"sample at %s = %+v, want %+v at %s",
+				recordedAt,
+				power,
+				expected.power,
+				wantTime,
+			)
+		}
+	}
+	if rows.Next() {
+		t.Error("heat output returned an unexpected sample")
+	}
+	if operationError := rows.Err(); operationError != nil {
+		t.Fatalf("read heat output: %v", operationError)
+	}
+}
+
+// heaterPanelQuery reads the query for a panel with one target in the heater dashboard.
+func heaterPanelQuery(t *testing.T, panelID int) string {
 	t.Helper()
 	contents, err := os.ReadFile("../../grafana/dashboards/homepoll-heater.json")
 	if err != nil {
@@ -113,10 +182,10 @@ func heaterCostTableQuery(t *testing.T) string {
 		t.Fatalf("parse heater dashboard: %v", err)
 	}
 	for _, panel := range dashboard.Panels {
-		if panel.ID == 4 && len(panel.Targets) == 1 && panel.Targets[0].RawSQL != "" {
+		if panel.ID == panelID && len(panel.Targets) == 1 && panel.Targets[0].RawSQL != "" {
 			return panel.Targets[0].RawSQL
 		}
 	}
-	t.Fatal("heater cost table query is missing")
+	t.Fatalf("heater dashboard query for panel %d is missing", panelID)
 	return ""
 }

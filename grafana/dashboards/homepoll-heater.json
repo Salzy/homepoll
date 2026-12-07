@@ -490,7 +490,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Heat output (kWh per hour = average kW)",
+      "title": "Heat output (average kW between readings)",
+      "description": "Power is calculated from the energy gained and time elapsed between readings. Counter resets and intervals longer than 1.5 times the polling interval leave gaps.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -503,10 +504,10 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
+          "unit": "kwatt",
           "custom": {
             "drawStyle": "line",
-            "lineInterpolation": "smooth",
+            "spanNulls": false,
             "fillOpacity": 15
           }
         }
@@ -519,7 +520,9 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "WITH d AS (SELECT m.recorded_at, m.value_num - lag(m.value_num) OVER (ORDER BY m.recorded_at) AS delta FROM metric m JOIN configuration c ON c.id = m.configuration_id WHERE c.name = 'heat_energy' AND m.recorded_at > $__timeFrom()::timestamptz - interval '1 hour' AND m.recorded_at <= $__timeTo()::timestamptz) SELECT $__timeGroupAlias(recorded_at, 1h), sum(delta) AS \"kWh\" FROM d WHERE $__timeFilter(recorded_at) GROUP BY 1 ORDER BY 1"
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH heat_meter AS (\n  SELECT id, poll_interval * interval '1 second' * 1.5 AS maximum_interval\n  FROM configuration\n  WHERE module = 'HEATER' AND name = 'heat_energy'\n), samples AS (\n  SELECT m.recorded_at,\n         m.value_num - lag(m.value_num) OVER readings AS energy,\n         m.recorded_at - lag(m.recorded_at) OVER readings AS elapsed,\n         heat_meter.maximum_interval\n  FROM metric m JOIN heat_meter ON heat_meter.id = m.configuration_id\n  WHERE m.recorded_at >= $__timeFrom()::timestamptz - heat_meter.maximum_interval\n    AND m.recorded_at <= $__timeTo()::timestamptz\n    AND m.value_num IS NOT NULL\n  WINDOW readings AS (ORDER BY m.recorded_at)\n)\nSELECT recorded_at AS time,\n       CASE WHEN energy >= 0 AND elapsed > interval '0 seconds' AND elapsed <= maximum_interval\n            THEN energy * 3600 / extract(epoch FROM elapsed)\n       END AS \"Heat output\"\nFROM samples\nWHERE $__timeFilter(recorded_at)\nORDER BY recorded_at"
         }
       ]
     }

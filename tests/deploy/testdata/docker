@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+printf '%s\n' "$*" >> "$DOCKER_CALLS"
+
+case "$1" in
+  login) cat >/dev/null ;;
+  pull) [ "$SCENARIO" != pull_failure ] ;;
+  container)
+    case "$5" in
+      'name=^/homepoll-collector$')
+        case "$SCENARIO" in first_deployment|interrupted_deployment) ;; *) printf 'previous\n' ;; esac
+        ;;
+      'name=^/homepoll-collector-previous$')
+        case "$SCENARIO" in first_deployment) ;; *) printf 'backup\n' ;; esac
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  create) printf 'candidate\n' ;;
+  inspect)
+    case "$4" in
+      previous|backup) printf 'ghcr.io/salzy/homepoll:%s\n' "$4" ;;
+      candidate)
+        case "$SCENARIO" in
+          restart) printf 'true 1 2026-12-07T10:00:00Z\n' ;;
+          *) printf 'true 0 2026-12-07T10:00:00Z\n' ;;
+        esac
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  exec)
+    case "$SCENARIO" in
+      no_reading) exit 1 ;;
+      delayed_reading)
+        if [ ! -f "$DOCKER_CALLS.probe" ]; then
+          : > "$DOCKER_CALLS.probe"
+          exit 1
+        fi
+        ;;
+    esac
+    ;;
+  start) [ "$2" != candidate ] || [ "$SCENARIO" != start_failure ] ;;
+  rename|stop|rm|image) ;;
+  *) exit 1 ;;
+esac

@@ -6,8 +6,10 @@ import (
 	"testing"
 )
 
-// dashboardPanelQuery reads the query for a panel with one target in the named dashboard.
-func dashboardPanelQuery(t *testing.T, dashboardName string, panelIdentifier int) string {
+// dashboardPanelQuery reads a query by its target reference in the named dashboard panel.
+func dashboardPanelQuery(
+	t *testing.T, dashboardName string, panelIdentifier int, targetReference string,
+) string {
 	t.Helper()
 	contents, operationError := os.ReadFile(
 		"../../grafana/dashboards/homepoll-" + dashboardName + ".json",
@@ -19,7 +21,8 @@ func dashboardPanelQuery(t *testing.T, dashboardName string, panelIdentifier int
 		Panels []struct {
 			ID      int `json:"id"`
 			Targets []struct {
-				RawSQL string `json:"rawSql"`
+				Reference string `json:"refId"`
+				RawSQL    string `json:"rawSql"`
 			} `json:"targets"`
 		} `json:"panels"`
 	}
@@ -27,10 +30,16 @@ func dashboardPanelQuery(t *testing.T, dashboardName string, panelIdentifier int
 		t.Fatalf("parse %s dashboard: %v", dashboardName, operationError)
 	}
 	for _, panel := range dashboard.Panels {
-		if panel.ID == panelIdentifier && len(panel.Targets) == 1 && panel.Targets[0].RawSQL != "" {
-			return panel.Targets[0].RawSQL
+		if panel.ID != panelIdentifier {
+			continue
+		}
+		for _, target := range panel.Targets {
+			if target.Reference == targetReference && target.RawSQL != "" {
+				return target.RawSQL
+			}
 		}
 	}
-	t.Fatalf("%s dashboard query for panel %d is missing", dashboardName, panelIdentifier)
+	t.Fatalf("%s dashboard query %s for panel %d is missing",
+		dashboardName, targetReference, panelIdentifier)
 	return ""
 }

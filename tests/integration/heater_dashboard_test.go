@@ -40,7 +40,7 @@ JOIN configuration ON configuration.name = readings.name AND configuration.modul
 		temperature sql.NullFloat64
 	}
 	query := strings.NewReplacer("$__timeFrom()", "$1", "$__timeTo()", "$2", "${kg_price}", "0.50").
-		Replace(dashboardPanelQuery(t, "heater", 4))
+		Replace(dashboardPanelQuery(t, "heater", 4, "A"))
 	rangeStart := time.Date(2099, time.July, 31, 12, 0, 0, 0, time.UTC)
 	for _, testCase := range []struct {
 		name     string
@@ -92,6 +92,86 @@ JOIN configuration ON configuration.name = readings.name AND configuration.modul
 	}
 }
 
+func TestHeaterTemperatureMedians(t *testing.T) {
+	queryContext := context.Background()
+	transaction := beginTx(queryContext, t, openTestDB(t))
+	rangeStart := time.Date(2099, time.July, 11, 0, 0, 0, 0, time.UTC)
+	rangeEnd := rangeStart.Add(2 * time.Hour)
+	_, operationError := transaction.ExecContext(queryContext, `
+INSERT INTO metric (configuration_id, recorded_at, value_num)
+SELECT configuration.id, $1::timestamptz + samples.minutes * interval '1 minute',
+       CASE configuration.name
+           WHEN 'flow_temperature' THEN samples.flow_temperature
+           ELSE samples.outside_temperature
+       END
+FROM (VALUES (-1, 200, 200), (1, 38, 4), (5, 65, 16), (9, 40, 6),
+             (20, 42, 8), (29, 47, 10), (121, 200, 200))
+     AS samples (minutes, flow_temperature, outside_temperature)
+CROSS JOIN configuration
+WHERE configuration.module = 'HEATER'
+  AND configuration.name IN ('flow_temperature', 'outside_temperature')`, rangeStart)
+	if operationError != nil {
+		t.Fatalf("seed temperature readings: %v", operationError)
+	}
+
+	replacements := strings.NewReplacer(
+		"$__unixEpochFrom()", "extract(epoch FROM $1::timestamptz)::bigint",
+		"$__unixEpochTo()", "extract(epoch FROM $2::timestamptz)::bigint",
+		"$__timeFilter(m.recorded_at)", "m.recorded_at BETWEEN $1::timestamptz AND $2::timestamptz",
+	)
+	for _, testCase := range []struct {
+		name            string
+		panelIdentifier int
+		medians         []float64
+	}{
+		{"should calculate medians from outside temperature readings", 8, []float64{6, 9}},
+		{"should calculate medians from flow temperature readings", 12, []float64{40, 44.5}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			query := replacements.Replace(
+				dashboardPanelQuery(t, "heater", testCase.panelIdentifier, "B"),
+			)
+			rows, operationError := transaction.QueryContext(
+				t.Context(),
+				query,
+				rangeStart,
+				rangeEnd,
+			)
+			if operationError != nil {
+				t.Fatalf("query temperature medians: %v", operationError)
+			}
+			defer rows.Close()
+
+			columns, operationError := rows.Columns()
+			if operationError != nil || !slices.Equal(columns, []string{"time", "Median"}) {
+				t.Fatalf("median columns = %v, want [time Median]: %v", columns, operationError)
+			}
+			for index, expectedMedian := range testCase.medians {
+				if !rows.Next() {
+					t.Fatalf("missing temperature median: %v", rows.Err())
+				}
+				var recordedAt time.Time
+				var median float64
+				if operationError := rows.Scan(&recordedAt, &median); operationError != nil {
+					t.Fatalf("scan temperature median: %v", operationError)
+				}
+				// The range divides into ten-minute buckets. The second bucket has no readings.
+				expectedTime := rangeStart.Add(time.Duration(5+20*index) * time.Minute)
+				if !recordedAt.Equal(expectedTime) || median != expectedMedian {
+					t.Errorf("median at %s = %v, want %v at %s",
+						recordedAt, median, expectedMedian, expectedTime)
+				}
+			}
+			if rows.Next() {
+				t.Error("temperature medians returned an unexpected sample")
+			}
+			if operationError := rows.Err(); operationError != nil {
+				t.Fatalf("read temperature medians: %v", operationError)
+			}
+		})
+	}
+}
+
 func TestHeatOutputGraph(t *testing.T) {
 	queryContext := context.Background()
 	transaction := beginTx(queryContext, t, openTestDB(t))
@@ -110,7 +190,7 @@ WHERE configuration.module = 'HEATER' AND configuration.name = 'heat_energy'`, s
 		"$__timeFrom()", "$1",
 		"$__timeTo()", "$2",
 		"$__timeFilter(recorded_at)", "recorded_at BETWEEN $1::timestamptz AND $2::timestamptz",
-	).Replace(dashboardPanelQuery(t, "heater", 11))
+	).Replace(dashboardPanelQuery(t, "heater", 11, "A"))
 	rows, operationError := transaction.QueryContext(
 		queryContext,
 		query,

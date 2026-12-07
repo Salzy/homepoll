@@ -5,6 +5,8 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"log"
 	"strconv"
 	"strings"
@@ -23,20 +25,35 @@ type Reading struct {
 // Fetch retrieves the readings for one configured metric.
 type Fetch func(context.Context, db.Configuration) ([]Reading, error)
 
-// Run polls each interval group with its module's Fetch until ctx is cancelled.
-// ponytail: one ticker per distinct interval. Fine for a handful of intervals.
+// Schedule runs collection for a module on its own schedule until cancellation.
+type Schedule func(context.Context, []db.Configuration, func(context.Context) error)
+
+// Run polls interval groups and scheduled modules until the context is cancelled.
 func Run(
 	ctx context.Context,
 	q *db.Queries,
 	configs []db.Configuration,
 	fetchers map[string]Fetch,
+	schedules map[string]Schedule,
 ) {
 	groups := map[int32][]db.Configuration{}
+	scheduledGroups := map[string][]db.Configuration{}
 	for _, cfg := range configs {
+		if schedules[cfg.Module] != nil {
+			scheduledGroups[cfg.Module] = append(scheduledGroups[cfg.Module], cfg)
+			continue
+		}
 		groups[cfg.PollInterval] = append(groups[cfg.PollInterval], cfg)
 	}
 
 	var wg sync.WaitGroup
+	for module, group := range scheduledGroups {
+		wg.Go(func() {
+			schedules[module](ctx, group, func(pollContext context.Context) error {
+				return collect(pollContext, q, group, fetchers)
+			})
+		})
+	}
 	for interval, group := range groups {
 		wg.Go(func() {
 			poll(ctx, q, group, time.Duration(interval)*time.Second, fetchers)
@@ -56,27 +73,29 @@ func poll(
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	collect(ctx, q, group, fetchers)
 	for {
+		if err := collect(ctx, q, group, fetchers); err != nil {
+			log.Printf("collect: %v", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			collect(ctx, q, group, fetchers)
 		}
 	}
 }
 
-// collect fetches every metric in the group and writes the readings in batches.
+// collect fetches every metric, writes successful readings, and reports failures.
 func collect(
 	ctx context.Context,
 	q *db.Queries,
 	group []db.Configuration,
 	fetchers map[string]Fetch,
-) {
+) error {
 	now := time.Now()
 	rows := make([]db.InsertMetricParams, 0, len(group))
 	var powerRows []db.InsertMetricParams
+	var collectionError error
 	for _, cfg := range group {
 		fetch, ok := fetchers[cfg.Module]
 		if !ok {
@@ -85,7 +104,10 @@ func collect(
 		}
 		readings, err := fetch(ctx, cfg)
 		if err != nil {
-			log.Printf("%s: fetch: %v", cfg.Name, err)
+			collectionError = errors.Join(
+				collectionError,
+				fmt.Errorf("%s: fetch: %w", cfg.Name, err),
+			)
 			continue
 		}
 		for _, r := range readings {
@@ -98,11 +120,18 @@ func collect(
 		}
 	}
 	if err := q.InsertMetrics(ctx, rows); err != nil {
-		log.Printf("insert %d metrics: %v", len(rows), err)
+		collectionError = errors.Join(
+			collectionError,
+			fmt.Errorf("insert %d metrics: %w", len(rows), err),
+		)
 	}
 	if err := q.UpsertPowerMetrics(ctx, powerRows); err != nil {
-		log.Printf("upsert %d power readings: %v", len(powerRows), err)
+		collectionError = errors.Join(
+			collectionError,
+			fmt.Errorf("upsert %d power readings: %w", len(powerRows), err),
+		)
 	}
+	return collectionError
 }
 
 // row maps a reading to the numeric or text column per the configured type.

@@ -5,10 +5,53 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"homepoll/internal/db"
 )
+
+func TestRunUsesModuleSchedule(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		collectionContext, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go func() {
+			time.Sleep(2500 * time.Millisecond)
+			cancel()
+		}()
+		configurations := []db.Configuration{
+			{Module: "HEATER", PollInterval: 1},
+			{Module: "POWER", PollInterval: 1},
+		}
+		var heaterPolls, powerPolls int
+		fetchers := map[string]Fetch{
+			"HEATER": func(context.Context, db.Configuration) ([]Reading, error) {
+				heaterPolls++
+				return nil, nil
+			},
+			"POWER": func(context.Context, db.Configuration) ([]Reading, error) {
+				powerPolls++
+				return nil, nil
+			},
+		}
+		schedules := map[string]Schedule{
+			"POWER": func(
+				pollContext context.Context,
+				_ []db.Configuration,
+				collect func(context.Context) error,
+			) {
+				if err := collect(pollContext); err != nil {
+					t.Error(err)
+				}
+				<-pollContext.Done()
+			},
+		}
+		Run(collectionContext, db.New(nil), configurations, fetchers, schedules)
+		if heaterPolls != 3 || powerPolls != 1 {
+			t.Errorf("polls: heater %d, power %d, want 3 and 1", heaterPolls, powerPolls)
+		}
+	})
+}
 
 func TestRow(t *testing.T) {
 	numeric := db.Configuration{ID: 1, Name: "boiler_temperature", Type: "numeric"}
@@ -42,7 +85,9 @@ func TestCollectDispatchesByModuleAndSkipsUnknown(t *testing.T) {
 	}
 
 	fake := &fakeDBTX{}
-	collect(context.Background(), db.New(fake), configs, fetchers)
+	if err := collect(t.Context(), db.New(fake), configs, fetchers); err != nil {
+		t.Fatal(err)
+	}
 
 	if heaterCalls != 1 || solarCalls != 1 {
 		t.Errorf("fetch calls: heater=%d solar=%d, want 1 and 1", heaterCalls, solarCalls)
@@ -72,7 +117,9 @@ func TestCollectFlattensMultipleReadings(t *testing.T) {
 	}
 
 	fake := &fakeDBTX{}
-	collect(context.Background(), db.New(fake), configs, fetchers)
+	if err := collect(t.Context(), db.New(fake), configs, fetchers); err != nil {
+		t.Fatal(err)
+	}
 
 	// One config returning three readings inserts three rows in one query.
 	if fake.execCount != 1 {

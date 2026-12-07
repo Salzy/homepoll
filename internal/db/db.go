@@ -123,6 +123,31 @@ SET value_num = EXCLUDED.value_num, value_text = NULL
 WHERE metric.value_num IS DISTINCT FROM EXCLUDED.value_num OR metric.value_text IS NOT NULL`)
 }
 
+// PowerDayCoverage returns the number of stored finite readings and the number of expected
+// quarter-hour intervals between the start of a Vienna day and the following midnight.
+func (queries *Queries) PowerDayCoverage(
+	ctx context.Context,
+	configurationIdentifier int32,
+	dayStart, dayEnd time.Time,
+) (received, expected int64, err error) {
+	rows, err := queries.db.QueryContext(ctx, `SELECT received_intervals, expected_intervals
+FROM power_day_summary($1, $2, $3)`, configurationIdentifier, dayStart, dayEnd)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return 0, 0, err
+		}
+		return 0, 0, sql.ErrNoRows
+	}
+	if err := rows.Scan(&received, &expected); err != nil {
+		return 0, 0, err
+	}
+	return received, expected, rows.Err()
+}
+
 func (queries *Queries) writeMetrics(
 	queryContext context.Context,
 	readings []InsertMetricParams,

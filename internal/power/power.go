@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	_ "time/tzdata" // embed the zoneinfo database so LoadLocation works in distroless
-
 	"homepoll/internal/collector"
 	"homepoll/internal/db"
 )
@@ -140,9 +138,7 @@ func recordTime(datum, uhrzeit, utc string) (time.Time, error) {
 // window returns the first and last day to fetch in Austria as "yyyy-mm-dd":
 // backfillDays days ago through yesterday.
 func window(now time.Time) (from, to string) {
-	// ponytail: tzdata is embedded, so LoadLocation with a constant name can't fail.
-	loc, _ := time.LoadLocation("Europe/Vienna")
-	today := now.In(loc)
+	today := now.In(vienna)
 	return today.AddDate(0, 0, -backfillDays).Format(time.DateOnly),
 		today.AddDate(0, 0, -1).Format(time.DateOnly)
 }

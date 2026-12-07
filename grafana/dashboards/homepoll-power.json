@@ -25,11 +25,11 @@
   "panels": [
     {
       "id": 1,
-      "type": "stat",
-      "title": "Electricity consumed yesterday (kWh)",
+      "type": "table",
+      "title": "Yesterday in Vienna",
       "gridPos": {
-        "h": 5,
-        "w": 8,
+        "h": 4,
+        "w": 24,
         "x": 0,
         "y": 0
       },
@@ -39,14 +39,22 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
-          "decimals": 2
-        }
+          "decimals": 2,
+          "noValue": "Unavailable"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Consumption (kWh)" },
+            "properties": [{ "id": "unit", "value": "kwatth" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Cost (EUR)" },
+            "properties": [{ "id": "unit", "value": "currencyEUR" }]
+          }
+        ]
       },
       "options": {
-        "reduceOptions": {
-          "calcs": ["lastNotNull"]
-        }
+        "showHeader": true
       },
       "targets": [
         {
@@ -56,44 +64,7 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "SELECT sum(m.value_num) AS kwh FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_subtract(date_trunc('day', now(), 'Europe/Vienna'), interval '1 day', 'Europe/Vienna') AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
-        }
-      ]
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "Cost yesterday (EUR)",
-      "gridPos": {
-        "h": 5,
-        "w": 8,
-        "x": 8,
-        "y": 0
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "homepoll_pg"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyEUR",
-          "decimals": 2
-        }
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": ["lastNotNull"]
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
-          "datasource": {
-            "type": "postgres",
-            "uid": "homepoll_pg"
-          },
-          "rawSql": "SELECT sum(m.value_num) * ${kwh_price} AS cost FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_subtract(date_trunc('day', now(), 'Europe/Vienna'), interval '1 day', 'Europe/Vienna') AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
+          "rawSql": "WITH day_end AS (\n  SELECT date_trunc('day', now(), 'Europe/Vienna') AS midnight\n), power_metric AS (\n  SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption'\n)\nSELECT consumption AS \"Consumption (kWh)\",\n       consumption * ${kwh_price} AS \"Cost (EUR)\",\n       format('%s (%s/%s)', CASE\n         WHEN received_intervals = 0 THEN 'No data'\n         WHEN received_intervals = expected_intervals THEN 'Complete'\n         ELSE 'Partial'\n       END, received_intervals, expected_intervals) AS \"Interval coverage\"\nFROM day_end\nCROSS JOIN LATERAL power_day_summary(\n  (SELECT id FROM power_metric),\n  date_subtract(midnight, interval '1 day', 'Europe/Vienna'),\n  midnight\n)"
         }
       ]
     },
@@ -106,7 +77,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 4
       },
       "datasource": {
         "type": "postgres",
@@ -143,7 +114,7 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "WITH p AS (SELECT CASE WHEN $__timeTo()::timestamptz - $__timeFrom()::timestamptz > interval '62 days' THEN 'month' ELSE 'day' END AS unit) SELECT to_char(date_trunc(p.unit, m.recorded_at, 'Europe/Vienna') AT TIME ZONE 'Europe/Vienna', CASE p.unit WHEN 'month' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END) AS \"Period\", sum(m.value_num) AS \"Consumption (kWh)\", sum(m.value_num) * ${kwh_price} AS \"Cost (EUR)\" FROM metric m, p WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_trunc(p.unit, $__timeFrom()::timestamptz, 'Europe/Vienna') AND m.recorded_at <= $__timeTo()::timestamptz GROUP BY 1 ORDER BY 1"
+          "rawSql": "WITH p AS (SELECT CASE WHEN $__timeTo()::timestamptz - $__timeFrom()::timestamptz > interval '62 days' THEN 'month' ELSE 'day' END AS unit) SELECT to_char(date_trunc(p.unit, m.recorded_at, 'Europe/Vienna') AT TIME ZONE 'Europe/Vienna', CASE p.unit WHEN 'month' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END) AS \"Period\", sum(m.value_num) AS \"Consumption (kWh)\", sum(m.value_num) * ${kwh_price} AS \"Cost (EUR)\" FROM metric m, p WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_trunc(p.unit, $__timeFrom()::timestamptz, 'Europe/Vienna') AND m.recorded_at <= $__timeTo()::timestamptz AND m.value_num > '-Infinity'::double precision AND m.value_num < 'Infinity'::double precision GROUP BY 1 ORDER BY 1"
         }
       ]
     },
@@ -155,7 +126,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 12
       },
       "datasource": {
         "type": "postgres",
@@ -174,7 +145,7 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"kWh\" FROM metric m JOIN configuration c ON c.id = m.configuration_id WHERE c.name = 'electricity_consumption' AND $__timeFilter(m.recorded_at) ORDER BY m.recorded_at"
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"kWh\" FROM metric m JOIN configuration c ON c.id = m.configuration_id WHERE c.module = 'POWER' AND c.name = 'electricity_consumption' AND m.value_num > '-Infinity'::double precision AND m.value_num < 'Infinity'::double precision AND $__timeFilter(m.recorded_at) ORDER BY m.recorded_at"
         }
       ]
     }

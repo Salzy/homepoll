@@ -2,78 +2,120 @@ package integration
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"homepoll/internal/db"
 )
 
 func TestPowerDashboardYesterday(t *testing.T) {
-	queryContext := context.Background()
 	database := openTestDB(t)
 	for _, testCase := range []struct {
-		name            string
-		dayStart        time.Time
-		dayEnd          time.Time
-		wantConsumption float64
-		wantCost        float64
+		name     string
+		dayStart time.Time
+		expected int64
+		received int64
+		status   string
 	}{
 		{
-			name:            "should total the 23-hour spring day",
-			dayStart:        time.Date(2099, time.March, 28, 23, 0, 0, 0, time.UTC),
-			dayEnd:          time.Date(2099, time.March, 29, 22, 0, 0, 0, time.UTC),
-			wantConsumption: 92,
-			wantCost:        23,
+			"should total the 23-hour spring day",
+			time.Date(2099, time.March, 28, 23, 0, 0, 0, time.UTC), 92, 92, "Complete",
 		},
 		{
-			name:            "should total the 25-hour autumn day",
-			dayStart:        time.Date(2099, time.October, 24, 22, 0, 0, 0, time.UTC),
-			dayEnd:          time.Date(2099, time.October, 25, 23, 0, 0, 0, time.UTC),
-			wantConsumption: 100,
-			wantCost:        25,
+			"should total the 25-hour autumn day",
+			time.Date(2099, time.October, 24, 22, 0, 0, 0, time.UTC), 100, 100, "Complete",
+		},
+		{
+			"should mark a day with missing and invalid intervals partial",
+			time.Date(2099, time.January, 8, 23, 0, 0, 0, time.UTC), 96, 93, "Partial",
+		},
+		{
+			"should leave totals unavailable when no intervals have arrived",
+			time.Date(2099, time.January, 9, 23, 0, 0, 0, time.UTC), 96, 0, "No data",
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			transaction := beginTx(queryContext, t, database)
-			if _, operationError := transaction.ExecContext(
-				queryContext,
-				"SET LOCAL TIME ZONE 'UTC'",
-			); operationError != nil {
-				t.Fatalf("set session time zone: %v", operationError)
-			}
-			_, operationError := transaction.ExecContext(queryContext, `
-INSERT INTO metric (configuration_id, recorded_at, value_num)
-SELECT configuration.id, samples.recorded_at,
-       CASE WHEN samples.recorded_at >= $1 AND samples.recorded_at < $2 THEN 1 ELSE 100 END
-FROM configuration
-CROSS JOIN generate_series($1::timestamptz - interval '1 hour',
-                           $2::timestamptz + interval '1 hour',
-                           interval '15 minutes') AS samples(recorded_at)
-WHERE configuration.module = 'POWER' AND configuration.name = 'electricity_consumption'`,
-				testCase.dayStart, testCase.dayEnd,
+			queryContext := t.Context()
+			transaction := beginTx(context.WithoutCancel(queryContext), t, database)
+			dayEnd := testCase.dayStart.Add(time.Duration(testCase.expected) * 15 * time.Minute)
+			firstMissing := testCase.dayStart.Add(
+				time.Duration(testCase.received) * 15 * time.Minute,
 			)
-			if operationError != nil {
-				t.Fatalf("seed electricity consumption: %v", operationError)
+			if _, err := transaction.ExecContext(
+				queryContext,
+				`SET LOCAL TIME ZONE 'UTC'`,
+			); err != nil {
+				t.Fatal(err)
+			}
+			var configurationIdentifier int32
+			if err := transaction.QueryRowContext(queryContext, `
+SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption'`).
+				Scan(&configurationIdentifier); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := transaction.ExecContext(queryContext, `
+INSERT INTO metric (configuration_id, recorded_at, value_num)
+SELECT $1::integer, recorded_at, 1
+FROM generate_series($2::timestamptz, $3::timestamptz - interval '15 minutes',
+                     interval '15 minutes') AS intervals(recorded_at)
+UNION ALL SELECT $1, $2::timestamptz - interval '15 minutes', 100
+UNION ALL SELECT $1, $4::timestamptz, 100`,
+				configurationIdentifier, testCase.dayStart, firstMissing, dayEnd,
+			); err != nil {
+				t.Fatalf("seed electricity readings: %v", err)
+			}
+			if testCase.status == "Partial" {
+				if _, err := transaction.ExecContext(queryContext, `
+INSERT INTO metric (configuration_id, recorded_at, value_num) VALUES
+($1, $2::timestamptz, 'NaN'),
+($1, $2::timestamptz + interval '15 minutes', 'Infinity'),
+($1, $2::timestamptz + interval '31 minutes', 100)`,
+					configurationIdentifier, firstMissing,
+				); err != nil {
+					t.Fatalf("seed invalid electricity readings: %v", err)
+				}
 			}
 
-			reportTime := testCase.dayEnd.Add(12 * time.Hour)
+			received, expected, err := db.New(transaction).PowerDayCoverage(
+				queryContext, configurationIdentifier, testCase.dayStart, dayEnd,
+			)
+			if err != nil || received != testCase.received || expected != testCase.expected {
+				t.Errorf("collector coverage = %d/%d (%v), want %d/%d",
+					received, expected, err, testCase.received, testCase.expected)
+			}
+
+			reportTime := dayEnd.Add(12 * time.Hour)
 			replacements := strings.NewReplacer("now()", "$1::timestamptz", "${kwh_price}", "0.25")
-			for _, panel := range []struct {
-				identifier int
-				name       string
-				want       float64
-			}{
-				{1, "consumption", testCase.wantConsumption},
-				{2, "cost", testCase.wantCost},
-			} {
-				query := replacements.Replace(dashboardPanelQuery(t, "power", panel.identifier))
-				var actual float64
-				if operationError := transaction.QueryRowContext(queryContext, query, reportTime).
-					Scan(&actual); operationError != nil {
-					t.Fatalf("query yesterday's %s: %v", panel.name, operationError)
-				}
-				if actual != panel.want {
-					t.Errorf("yesterday's %s = %g, want %g", panel.name, actual, panel.want)
-				}
+			query := replacements.Replace(dashboardPanelQuery(t, "power", 1))
+			var consumption, cost sql.NullFloat64
+			var coverage string
+			if err := transaction.QueryRowContext(queryContext, query, reportTime).
+				Scan(&consumption, &cost, &coverage); err != nil {
+				t.Fatalf("query yesterday's electricity totals: %v", err)
+			}
+			wantCoverage := fmt.Sprintf(
+				"%s (%d/%d)",
+				testCase.status,
+				testCase.received,
+				testCase.expected,
+			)
+			if coverage != wantCoverage {
+				t.Errorf("coverage = %q, want %q", coverage, wantCoverage)
+			}
+			wantConsumption := sql.NullFloat64{
+				Float64: float64(testCase.received),
+				Valid:   testCase.received > 0,
+			}
+			wantCost := sql.NullFloat64{
+				Float64: wantConsumption.Float64 * 0.25,
+				Valid:   wantConsumption.Valid,
+			}
+			if consumption != wantConsumption || cost != wantCost {
+				t.Errorf("consumption and cost = %v, %v, want %v, %v",
+					consumption, cost, wantConsumption, wantCost)
 			}
 		})
 	}

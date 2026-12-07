@@ -111,9 +111,13 @@ claude mcp add --transport http homepoll http://127.0.0.1:8080/mcp \
 
 Database integration tests require a successful connection when `TEST_DATABASE_URL` is set. Otherwise, they try the local Compose database and skip if it is unavailable.
 
+CI builds the collector from the pull request base or the commit before a push and verifies it can write a fresh reading after a candidate migration and failed readiness check. To run that test locally, set `PREVIOUS_COLLECTOR_BINARY` and `CANDIDATE_COLLECTOR_BINARY` to the absolute paths of the two executables before running `make test-all`.
+
 ## CI/CD
 
 The deploy verifies that the new collector stays up and stores a boiler temperature after startup. If verification fails, the job fails and restores the previous container when available. Grafana is updated after the collector passes the check.
+
+Collector rollback keeps the database at the migrated version. Use additive changes during the rollback window. Remove old schema or change the meaning of existing metrics only after older collectors and dashboards can be retired.
 
 `.github/workflows/ci.yml`: lint, govulncheck and test every push and PR; on `main`, build the image (`PLATFORMS`, default `linux/amd64`) to GHCR and deploy over SSH via Tailscale. `.github/workflows/codeql.yml`: CodeQL security and quality scan of the Go code and the workflows on every push, PR, and weekly; findings appear under the repository's Security tab.
 

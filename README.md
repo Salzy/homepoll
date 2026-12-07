@@ -30,7 +30,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | Module   | System                   | Fetch                                                               | Docs                                                                                                                                    |
 | -------- | ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `HEATER` | ETA ePE 9kW (ETAtouch)   | `GET /user/var<path>`, one value per call                           | [ETAtouch REST API](https://www.meineta.at/javax.faces.resource/downloads/ETA-RESTful-v1.2.pdf.xhtml?ln=default&v=0)                    |
-| `POWER`  | Salzburg Netz grid meter | `POST /api/v1/profile`, last 7 days of 15-minute samples once a day | [API description](https://www.salzburgnetz.at/content/dam/salzburgnetz/dokumente/service/Programmierschnittstelle_Beschreibung_API.pdf) |
+| `POWER`  | Salzburg Netz grid meter | `POST /api/v1/profile`, last 7 days of 15-minute samples each day   | [API description](https://www.salzburgnetz.at/content/dam/salzburgnetz/dokumente/service/Programmierschnittstelle_Beschreibung_API.pdf) |
 | `MOCK`   | -                        | `DRY_RUN=true` replaces every module with random values             | -                                                                                                                                       |
 
 **HEATER**
@@ -43,7 +43,8 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 **POWER**
 
 - `path` is the OBIS series id `1-1:1.9.0`; account and meter come from `POWER_GPNR` / `POWER_ZP` (Salzburg Netz portal).
-- Each daily fetch re-requests the last 7 days. Readings Salzburg Netz marks unavailable are skipped. Days with only zero readings are held back until a later fetch finds consumption on that day. Individual zero readings are stored alongside consumption, and later fetches apply numeric corrections.
+- The collector requests the last 7 days at noon Vienna time. An incomplete or failed import gets one retry at 16:00 that day. A collector restarted between noon and 16:00 checks stored coverage at 16:00 and requests data if yesterday is incomplete.
+- Unavailable, malformed, and non-finite readings are skipped. Days with only zero readings are held back until a later fetch finds consumption on that day. Individual zero readings are stored alongside consumption, and later fetches apply numeric corrections.
 
 | Metric                                              | Module | Unit | Interval (s) |
 | --------------------------------------------------- | ------ | ---- | ------------ |
@@ -77,7 +78,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 ## Grafana
 
-Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days. Heat output is the average power between energy readings, with gaps for counter resets and intervals over 22.5 minutes at the default polling rate.
+Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). Yesterday's power totals show the number of received and expected intervals and identify missing or partial data. The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days. Heat output is the average power between energy readings, with gaps for counter resets and intervals over 22.5 minutes at the default polling rate.
 
 ## MCP server
 

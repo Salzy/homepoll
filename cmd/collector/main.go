@@ -77,7 +77,11 @@ func run() error {
 	}
 
 	log.Printf("collecting %d metrics across %d modules", len(configs), len(fetchers))
-	collector.Run(ctx, queries, configs, fetchers)
+	schedules := map[string]collector.Schedule{}
+	if !cfg.DryRun {
+		schedules["POWER"] = power.Schedule(queries)
+	}
+	collector.Run(ctx, queries, configs, fetchers, schedules)
 	log.Println("shutting down")
 	return nil
 }

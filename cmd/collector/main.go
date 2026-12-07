@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -26,9 +27,20 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := runCommand(os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// runCommand starts the collector or checks deployment readiness.
+func runCommand(arguments []string) error {
+	if len(arguments) == 0 {
+		return run()
+	}
+	if len(arguments) != 2 || arguments[0] != "check-heater-reading" {
+		return errors.New("usage: collector [check-heater-reading <container-start-time>]")
+	}
+	return checkHeaterReading(arguments[1])
 }
 
 // run wires up the collector and blocks until SIGINT or SIGTERM. Returning an

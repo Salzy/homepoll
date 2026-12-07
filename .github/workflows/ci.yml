@@ -75,6 +75,9 @@ jobs:
     needs: build-push
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: homepoll-deploy
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: read
@@ -86,19 +89,12 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
-      - name: Deploy Grafana files
-        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
-        with:
-          host: ${{ vars.DEPLOY_HOST }}
-          username: ${{ vars.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          source: "grafana/provisioning,grafana/dashboards"
-          target: ${{ vars.GRAFANA_PATH }}
-          strip_components: 1
-      - name: Deploy over SSH
+      - name: Deploy and verify the collector
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_COMMIT: ${{ github.sha }}
+          DEPLOY_ACTOR: ${{ github.actor }}
           # Variables
           POSTGRES_HOST: ${{ vars.POSTGRES_HOST }}
           POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
@@ -110,10 +106,6 @@ jobs:
           # Docker network of the collector, e.g. a shared network where
           # Postgres runs. "host" uses the host's network stack.
           DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'host' }}
-          # Grafana as reachable from the deploy host, for the provisioning reload.
-          GRAFANA_URL: ${{ vars.GRAFANA_URL || 'http://localhost:3000' }}
-          # Grafana server admin; the provisioning reload requires one.
-          GRAFANA_USER: ${{ vars.GRAFANA_USER || 'admin' }}
           # Comma-separated host addresses to serve MCP on, e.g.
           # <tailscale-ip>:8080,<lan-ip>:8080 (only one with host networking).
           # Trusted networks only, never 0.0.0.0. Empty disables MCP.
@@ -123,63 +115,34 @@ jobs:
           POWER_TOKEN: ${{ secrets.POWER_TOKEN }}
           POWER_GPNR: ${{ secrets.POWER_GPNR }}
           POWER_ZP: ${{ secrets.POWER_ZP }}
-          GRAFANA_PASSWORD: ${{ secrets.GRAFANA_PASSWORD }}
           MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
         with:
           host: ${{ vars.DEPLOY_HOST }}
           username: ${{ vars.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: GHCR_TOKEN,POSTGRES_HOST,POSTGRES_PORT,POSTGRES_USER,POSTGRES_PASSWORD,POSTGRES_DB,ETA_HOST,ETA_PORT,POWER_HOST,POWER_TOKEN,POWER_GPNR,POWER_ZP,GRAFANA_USER,GRAFANA_PASSWORD,GRAFANA_URL,DOCKER_NETWORK,MCP_PUBLISH,MCP_TOKEN
+          envs: GHCR_TOKEN,DEPLOY_COMMIT,DEPLOY_ACTOR,POSTGRES_HOST,POSTGRES_PORT,POSTGRES_USER,POSTGRES_PASSWORD,POSTGRES_DB,ETA_HOST,ETA_PORT,POWER_HOST,POWER_TOKEN,POWER_GPNR,POWER_ZP,DOCKER_NETWORK,MCP_PUBLISH,MCP_TOKEN
+          script_path: .github/scripts/deploy-collector.sh
+      - name: Deploy Grafana files
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ vars.DEPLOY_HOST }}
+          username: ${{ vars.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: "grafana/provisioning,grafana/dashboards"
+          target: ${{ vars.GRAFANA_PATH }}
+          strip_components: 1
+      - name: Reload Grafana provisioning
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          GRAFANA_URL: ${{ vars.GRAFANA_URL || 'http://localhost:3000' }}
+          GRAFANA_USER: ${{ vars.GRAFANA_USER || 'admin' }}
+          GRAFANA_PASSWORD: ${{ secrets.GRAFANA_PASSWORD }}
+        with:
+          host: ${{ vars.DEPLOY_HOST }}
+          username: ${{ vars.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: GRAFANA_URL,GRAFANA_USER,GRAFANA_PASSWORD
           script: |
-            # MCP arguments first, so a bad setting fails before the running
-            # container is stopped.
-            set --
-            if [ "$DOCKER_NETWORK" = host ]; then
-              # No port publishing on the host network: MCP binds the host
-              # address itself, and MCP_ADDR takes a single address.
-              case "$MCP_PUBLISH" in
-                *,*) echo "MCP_PUBLISH: only one address with host networking" >&2; exit 1 ;;
-                ?*) set -- -e MCP_ADDR="$MCP_PUBLISH" -e MCP_TOKEN ;;
-              esac
-            else
-              # MCP listens on all interfaces inside the container; only the
-              # published host addresses are reachable from outside.
-              for addr in $(echo "$MCP_PUBLISH" | tr ',' ' '); do
-                set -- "$@" -p "$addr:8080"
-              done
-              if [ $# -gt 0 ]; then
-                set -- "$@" -e MCP_ADDR=:8080 -e MCP_TOKEN
-              fi
-            fi
-
-            echo "Updating container..."
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            # The commit's own tag, not latest: deploys exactly this build.
-            docker pull ghcr.io/salzy/homepoll:${{ github.sha }}
-            docker stop homepoll-collector || true
-            docker rm homepoll-collector || true
-            docker run -d --name homepoll-collector \
-              --restart unless-stopped \
-              --network "$DOCKER_NETWORK" \
-              -e POSTGRES_HOST \
-              -e POSTGRES_PORT \
-              -e POSTGRES_USER \
-              -e POSTGRES_PASSWORD \
-              -e POSTGRES_DB \
-              -e ETA_HOST \
-              -e ETA_PORT \
-              -e POWER_HOST \
-              -e POWER_TOKEN \
-              -e POWER_GPNR \
-              -e POWER_ZP \
-              "$@" \
-              ghcr.io/salzy/homepoll:${{ github.sha }}
-
-            # Images are tagged per commit: remove all but the one just deployed.
-            docker images ghcr.io/salzy/homepoll --format '{{.Repository}}:{{.Tag}}' \
-              | grep -vxF "ghcr.io/salzy/homepoll:${{ github.sha }}" \
-              | xargs -r docker rmi || true
-
             # Dashboards hot-reload; datasources need an explicit reload.
             echo "Reloading Grafana provisioning..."
             curl -fsS -X POST -u "$GRAFANA_USER:$GRAFANA_PASSWORD" \

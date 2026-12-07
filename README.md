@@ -110,6 +110,8 @@ claude mcp add --transport http homepoll http://127.0.0.1:8080/mcp \
 
 ## CI/CD
 
+The deploy verifies that the new collector stays up and stores a boiler temperature after startup. If verification fails, the job fails and restores the previous container when available. Grafana is updated after the collector passes the check.
+
 `.github/workflows/ci.yml`: lint, govulncheck and test every push and PR; on `main`, build the image (`PLATFORMS`, default `linux/amd64`) to GHCR and deploy over SSH via Tailscale. `.github/workflows/codeql.yml`: CodeQL security and quality scan of the Go code and the workflows on every push, PR, and weekly; findings appear under the repository's Security tab.
 
 - Secrets: `DEPLOY_SSH_KEY`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `POSTGRES_PASSWORD`, `GRAFANA_PASSWORD`, `POWER_TOKEN`, `POWER_GPNR`, `POWER_ZP`, `MCP_TOKEN` (only with `MCP_PUBLISH`).

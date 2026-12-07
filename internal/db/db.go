@@ -54,8 +54,8 @@ ORDER BY module, name`
 //   - ctx: cancellation/deadline for the query.
 //
 // Returns the configuration rows, or an error if the query or a row scan fails.
-func (q *Queries) ListConfigurations(ctx context.Context) ([]Configuration, error) {
-	rows, err := q.db.QueryContext(ctx, listConfigurations)
+func (queries *Queries) ListConfigurations(ctx context.Context) ([]Configuration, error) {
+	rows, err := queries.db.QueryContext(ctx, listConfigurations)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ type InsertMetricParams struct {
 //   - args: the readings to insert; a nil/empty slice is a no-op.
 //
 // Returns an error if the insert fails.
-func (q *Queries) InsertMetrics(ctx context.Context, args []InsertMetricParams) error {
+func (queries *Queries) InsertMetrics(ctx context.Context, args []InsertMetricParams) error {
 	if len(args) == 0 {
 		return nil
 	}
@@ -103,7 +103,7 @@ func (q *Queries) InsertMetrics(ctx context.Context, args []InsertMetricParams) 
 	for _, a := range args {
 		params = append(params, a.RecordedAt, a.ValueNum, a.ValueText, a.ConfigurationID)
 	}
-	_, err := q.db.ExecContext(ctx, buildInsertMetrics(len(args)), params...)
+	_, err := queries.db.ExecContext(ctx, buildInsertMetrics(len(args)), params...)
 	return err
 }
 
@@ -155,8 +155,11 @@ LIMIT $4`
 //   - arg: the metric, optional time window, and maximum number of rows.
 //
 // Returns the readings, or an error if the query or a row scan fails.
-func (q *Queries) ListReadings(ctx context.Context, arg ListReadingsParams) ([]Reading, error) {
-	rows, err := q.db.QueryContext(
+func (queries *Queries) ListReadings(
+	ctx context.Context,
+	arg ListReadingsParams,
+) ([]Reading, error) {
+	rows, err := queries.db.QueryContext(
 		ctx, listReadings, arg.ConfigurationID, arg.From, arg.To, arg.Limit,
 	)
 	if err != nil {
@@ -172,4 +175,22 @@ func (q *Queries) ListReadings(ctx context.Context, arg ListReadingsParams) ([]R
 		items = append(items, r)
 	}
 	return items, rows.Err()
+}
+
+// HasBoilerTemperatureSince checks for a numeric boiler temperature between startup and now.
+func (queries *Queries) HasBoilerTemperatureSince(
+	queryContext context.Context,
+	startedAt time.Time,
+) (bool, error) {
+	rows, queryError := queries.db.QueryContext(queryContext, `SELECT 1 FROM metric
+WHERE configuration_id = (
+  SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'boiler_temperature'
+)
+  AND recorded_at >= $1 AND recorded_at <= now() AND value_num IS NOT NULL
+LIMIT 1`, startedAt)
+	if queryError != nil {
+		return false, queryError
+	}
+	defer rows.Close()
+	return rows.Next(), rows.Err()
 }

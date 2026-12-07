@@ -227,6 +227,52 @@ func TestMetricDedup(t *testing.T) {
 	}
 }
 
+func TestHasBoilerTemperatureSince(t *testing.T) {
+	queryContext := context.Background()
+	transaction := beginTx(queryContext, t, openTestDB(t))
+	var startedAt time.Time
+	if operationError := transaction.QueryRowContext(queryContext, "SELECT now()").
+		Scan(&startedAt); operationError != nil {
+		t.Fatalf("read database clock: %v", operationError)
+	}
+	_, operationError := transaction.ExecContext(queryContext, `
+INSERT INTO metric (configuration_id, recorded_at, value_num, value_text)
+SELECT configuration.id, now() + samples.age, samples.value_num, samples.value_text
+FROM (VALUES
+  ('boiler_temperature', interval '-1 minute', 40, NULL),
+  ('boiler_temperature', interval '1 minute', 41, NULL),
+  ('boiler_temperature', interval '0', NULL, 'unavailable'),
+  ('flow_temperature', interval '0', 42, NULL)
+) AS samples (name, age, value_num, value_text)
+JOIN configuration ON configuration.name = samples.name AND configuration.module = 'HEATER'`)
+	if operationError != nil {
+		t.Fatalf("seed readings: %v", operationError)
+	}
+
+	queries := db.New(transaction)
+	found, operationError := queries.HasBoilerTemperatureSince(queryContext, startedAt)
+	if operationError != nil || found {
+		t.Fatalf(
+			"checking stale, future and unrelated readings = %t, %v; want false",
+			found,
+			operationError,
+		)
+	}
+
+	_, operationError = transaction.ExecContext(queryContext, `
+UPDATE metric SET value_num = 43, value_text = NULL
+WHERE recorded_at = now() AND configuration_id = (
+  SELECT id FROM configuration WHERE module = 'HEATER' AND name = 'boiler_temperature'
+)`)
+	if operationError != nil {
+		t.Fatalf("seed a fresh numeric boiler temperature: %v", operationError)
+	}
+	found, operationError = queries.HasBoilerTemperatureSince(queryContext, startedAt)
+	if operationError != nil || !found {
+		t.Fatalf("checking a fresh boiler temperature = %t, %v; want true", found, operationError)
+	}
+}
+
 // TestListReadings covers ordering, window bounds, limit and both value columns.
 // Rolled back.
 func TestListReadings(t *testing.T) {

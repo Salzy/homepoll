@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"math"
+	"net/url"
 	"os"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,29 +21,36 @@ import (
 const defaultDSN = "postgres://homepoll:homepoll@localhost:5432/homepoll?sslmode=disable"
 
 // openTestDB connects to TEST_DATABASE_URL (or the compose default) and migrates.
-// It skips under -short or when no database is reachable.
+// It skips under -short or when the fallback local database is unreachable.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode (-short)")
 	}
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		dsn = defaultDSN
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	requireDatabase := databaseURL != ""
+	if !requireDatabase {
+		databaseURL = defaultDSN
 	}
-	sqlDB, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Skipf("no database: %v", err)
-	}
-	if err := sqlDB.PingContext(context.Background()); err != nil {
-		sqlDB.Close()
-		t.Skipf("database not reachable (%s): %v", dsn, err)
+	sqlDB, openError := sql.Open("pgx", databaseURL)
+	if openError != nil {
+		t.Fatalf("open test database: %v", openError)
 	}
 	t.Cleanup(func() {
 		if err := sqlDB.Close(); err != nil {
 			t.Errorf("close database: %v", err)
 		}
 	})
+
+	connectionContext, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if connectionError := sqlDB.PingContext(connectionContext); connectionError != nil {
+		if requireDatabase {
+			t.Fatalf("connect to configured test database: %v", connectionError)
+		}
+		t.Skipf("local test database unavailable: %v", connectionError)
+	}
+
 	goose.SetBaseFS(db.MigrationsFS)
 	if err := goose.SetDialect("postgres"); err != nil {
 		t.Fatalf("goose dialect: %v", err)
@@ -49,6 +59,29 @@ func openTestDB(t *testing.T) *sql.DB {
 		t.Fatalf("migrate: %v", err)
 	}
 	return sqlDB
+}
+
+func TestOpenTestDatabaseRequiresConfiguredConnection(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode (-short)")
+	}
+
+	testContext, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	databaseURL := "postgres:///homepoll?sslmode=disable&host=" + url.QueryEscape(t.TempDir())
+	testCommand := exec.CommandContext(
+		testContext,
+		os.Args[0],
+		"-test.run=^TestListConfigurations$",
+	)
+	testCommand.Env = append(os.Environ(), "TEST_DATABASE_URL="+databaseURL)
+	output, operationError := testCommand.CombinedOutput()
+	var exitError *exec.ExitError
+	if !errors.As(operationError, &exitError) || exitError.ExitCode() != 1 ||
+		!strings.Contains(string(output), "connect to configured test database") {
+		t.Fatalf("want an integration test failure for an unavailable database, got %v\n%s",
+			operationError, output)
+	}
 }
 
 // beginTx starts a transaction that is rolled back when the test ends, so

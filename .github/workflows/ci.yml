@@ -46,6 +46,8 @@ jobs:
           go-version: "1.27.4"
       - run: go vet ./...
       - run: make test-all
+        env:
+          TEST_DATABASE_URL: postgres://homepoll:homepoll@127.0.0.1:5432/homepoll?sslmode=disable
 
   build-push:
     needs: [lint, test]

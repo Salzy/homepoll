@@ -260,6 +260,76 @@ func TestMetricDedup(t *testing.T) {
 	}
 }
 
+func TestUpsertPowerMetrics(t *testing.T) {
+	queryContext := context.Background()
+	transaction := beginTx(queryContext, t, openTestDB(t))
+	queries := db.New(transaction)
+	var configurationIdentifier int32
+	if err := transaction.QueryRowContext(queryContext, `
+		SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption'
+	`).Scan(&configurationIdentifier); err != nil {
+		t.Fatalf("find power configuration: %v", err)
+	}
+
+	firstInterval := time.Date(2099, 2, 2, 0, 0, 0, 0, time.UTC)
+	secondInterval := firstInterval.Add(15 * time.Minute)
+	thirdInterval := secondInterval.Add(15 * time.Minute)
+	fourthInterval := thirdInterval.Add(15 * time.Minute)
+	reading := func(recordedAt time.Time, value float64) db.InsertMetricParams {
+		return db.InsertMetricParams{
+			RecordedAt:      recordedAt,
+			ConfigurationID: configurationIdentifier,
+			ValueNum:        sql.NullFloat64{Float64: value, Valid: true},
+		}
+	}
+	if err := queries.InsertMetrics(queryContext, []db.InsertMetricParams{
+		reading(firstInterval, 0),
+		reading(secondInterval, 0.25),
+		{RecordedAt: fourthInterval, ConfigurationID: configurationIdentifier},
+	}); err != nil {
+		t.Fatalf("seed power readings: %v", err)
+	}
+	revised := []db.InsertMetricParams{
+		reading(firstInterval, 0.125),
+		reading(secondInterval, 0),
+		reading(thirdInterval, 0.375),
+		reading(fourthInterval, 0.5),
+	}
+	for range 2 {
+		if err := queries.UpsertPowerMetrics(queryContext, revised); err != nil {
+			t.Fatalf("write power readings: %v", err)
+		}
+	}
+	if err := queries.UpsertPowerMetrics(queryContext, []db.InsertMetricParams{{
+		RecordedAt:      fourthInterval,
+		ConfigurationID: configurationIdentifier,
+		ValueText:       sql.NullString{String: "invalid", Valid: true},
+	}}); err != nil {
+		t.Fatalf("write nonnumeric power reading: %v", err)
+	}
+	stored, err := queries.ListReadings(queryContext, db.ListReadingsParams{
+		ConfigurationID: configurationIdentifier,
+		From:            sql.NullTime{Time: firstInterval, Valid: true},
+		To:              sql.NullTime{Time: fourthInterval, Valid: true},
+		Limit:           5,
+	})
+	if err != nil || len(stored) != len(revised) {
+		t.Fatalf(
+			"read stored power readings: got %d rows, %v, want %d",
+			len(stored),
+			err,
+			len(revised),
+		)
+	}
+	for index, want := range revised {
+		actual := stored[len(stored)-1-index]
+		if !actual.RecordedAt.Equal(want.RecordedAt) ||
+			actual.ValueNum != want.ValueNum || actual.ValueText.Valid {
+			t.Errorf("stored reading = %+v, want %v at %v", actual, want.ValueNum, want.RecordedAt)
+		}
+	}
+}
+
 func TestHasBoilerTemperatureSince(t *testing.T) {
 	queryContext := context.Background()
 	transaction := beginTx(queryContext, t, openTestDB(t))

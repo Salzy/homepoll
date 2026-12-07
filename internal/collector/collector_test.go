@@ -3,6 +3,7 @@ package collector
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,16 +81,21 @@ func TestCollectFlattensMultipleReadings(t *testing.T) {
 	if len(fake.lastArgs) != 12 {
 		t.Errorf("inserted %d params, want 12 (3 rows * 4)", len(fake.lastArgs))
 	}
+	if !strings.Contains(fake.lastQuery, "DO UPDATE") {
+		t.Errorf("power readings should use the conflict action for revisions: %s", fake.lastQuery)
+	}
 }
 
 // fakeDBTX records ExecContext calls, the only method collect uses.
 type fakeDBTX struct {
 	execCount int
+	lastQuery string
 	lastArgs  []any
 }
 
-func (f *fakeDBTX) ExecContext(_ context.Context, _ string, args ...any) (sql.Result, error) {
+func (f *fakeDBTX) ExecContext(_ context.Context, query string, args ...any) (sql.Result, error) {
 	f.execCount++
+	f.lastQuery = query
 	f.lastArgs = args
 	return fakeResult{}, nil
 }

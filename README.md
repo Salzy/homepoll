@@ -43,7 +43,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 **POWER**
 
 - `path` is the OBIS series id `1-1:1.9.0`; account and meter come from `POWER_GPNR` / `POWER_ZP` (Salzburg Netz portal).
-- Each fetch re-requests the last 7 days, so a failed or incomplete day fills in on a later run (`ON CONFLICT DO NOTHING` keeps it idempotent).
+- Each daily fetch re-requests the last 7 days. Readings Salzburg Netz marks unavailable are skipped. Days with only zero readings are held back until a later fetch finds consumption on that day. Individual zero readings are stored alongside consumption, and later fetches apply numeric corrections.
 
 | Metric                                              | Module | Unit | Interval (s) |
 | --------------------------------------------------- | ------ | ---- | ------------ |

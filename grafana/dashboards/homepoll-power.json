@@ -56,7 +56,7 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "SELECT sum(m.value_num) AS kwh FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_trunc('day', now(), 'Europe/Vienna') - interval '1 day' AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
+          "rawSql": "SELECT sum(m.value_num) AS kwh FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_subtract(date_trunc('day', now(), 'Europe/Vienna'), interval '1 day', 'Europe/Vienna') AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
         }
       ]
     },
@@ -93,7 +93,7 @@
             "type": "postgres",
             "uid": "homepoll_pg"
           },
-          "rawSql": "SELECT sum(m.value_num) * ${kwh_price} AS cost FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_trunc('day', now(), 'Europe/Vienna') - interval '1 day' AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
+          "rawSql": "SELECT sum(m.value_num) * ${kwh_price} AS cost FROM metric m WHERE m.configuration_id = (SELECT id FROM configuration WHERE module = 'POWER' AND name = 'electricity_consumption') AND m.recorded_at >= date_subtract(date_trunc('day', now(), 'Europe/Vienna'), interval '1 day', 'Europe/Vienna') AND m.recorded_at < date_trunc('day', now(), 'Europe/Vienna')"
         }
       ]
     },

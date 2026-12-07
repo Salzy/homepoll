@@ -96,20 +96,46 @@ type InsertMetricParams struct {
 //
 // Returns an error if the insert fails.
 func (queries *Queries) InsertMetrics(ctx context.Context, args []InsertMetricParams) error {
-	if len(args) == 0 {
+	return queries.writeMetrics(ctx, args, "DO NOTHING")
+}
+
+// UpsertPowerMetrics stores POWER readings, replacing existing values with numeric corrections.
+// Parameters:
+//   - ctx: cancellation/deadline for the statement.
+//   - readings: POWER readings with unique timestamps for each configuration.
+//
+// Returns an error if the write fails.
+func (queries *Queries) UpsertPowerMetrics(
+	ctx context.Context,
+	readings []InsertMetricParams,
+) error {
+	return queries.writeMetrics(ctx, readings, `DO UPDATE
+SET value_num = EXCLUDED.value_num, value_text = NULL
+WHERE EXCLUDED.value_num IS NOT NULL
+  AND (metric.value_num IS DISTINCT FROM EXCLUDED.value_num OR metric.value_text IS NOT NULL)`)
+}
+
+func (queries *Queries) writeMetrics(
+	queryContext context.Context,
+	readings []InsertMetricParams,
+	conflictAction string,
+) error {
+	if len(readings) == 0 {
 		return nil
 	}
-	params := make([]any, 0, len(args)*4)
-	for _, a := range args {
-		params = append(params, a.RecordedAt, a.ValueNum, a.ValueText, a.ConfigurationID)
+	parameters := make([]any, 0, len(readings)*4)
+	for _, reading := range readings {
+		parameters = append(parameters, reading.RecordedAt, reading.ValueNum, reading.ValueText,
+			reading.ConfigurationID)
 	}
-	_, err := queries.db.ExecContext(ctx, buildInsertMetrics(len(args)), params...)
+	_, err := queries.db.ExecContext(
+		queryContext, buildInsertMetrics(len(readings), conflictAction), parameters...,
+	)
 	return err
 }
 
-// buildInsertMetrics builds the INSERT for the given row count. ON CONFLICT DO
-// NOTHING on the primary key makes re-fetching idempotent.
-func buildInsertMetrics(rows int) string {
+// buildInsertMetrics builds the INSERT for the given row count and conflict action.
+func buildInsertMetrics(rows int, conflictAction string) string {
 	var b strings.Builder
 	b.WriteString(
 		"INSERT INTO metric (recorded_at, value_num, value_text, configuration_id) VALUES ",
@@ -121,7 +147,8 @@ func buildInsertMetrics(rows int) string {
 		n := i * 4
 		fmt.Fprintf(&b, "($%d,$%d,$%d,$%d)", n+1, n+2, n+3, n+4)
 	}
-	b.WriteString(" ON CONFLICT (configuration_id, recorded_at) DO NOTHING")
+	b.WriteString(" ON CONFLICT (configuration_id, recorded_at) ")
+	b.WriteString(conflictAction)
 	return b.String()
 }
 

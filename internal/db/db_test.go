@@ -6,7 +6,7 @@ import (
 )
 
 func TestBuildInsertMetrics(t *testing.T) {
-	got := buildInsertMetrics(2)
+	got := buildInsertMetrics(2, "DO NOTHING")
 	want := "INSERT INTO metric (recorded_at, value_num, value_text, configuration_id) VALUES " +
 		"($1,$2,$3,$4),($5,$6,$7,$8) ON CONFLICT (configuration_id, recorded_at) DO NOTHING"
 	if got != want {

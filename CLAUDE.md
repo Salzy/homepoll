@@ -26,7 +26,7 @@ Modular home metrics collector (Go 1.27.4, PostgreSQL 18, Grafana). Usage, modul
 - Schema change = new migration + matching edit to `Configuration` and its scan in `db.go`.
 - New module = enum value + `configuration` rows (migration) + `collector.Fetch` + case in `main.go`. A configured module without a fetcher is fatal.
 - `Fetch` returns `[]Reading`. Zero `RecordedAt` = now (HEATER, MOCK); POWER sets explicit timestamps.
-- `metric` has no surrogate key: primary key `(configuration_id, recorded_at)` is the `ON CONFLICT DO NOTHING` target, so re-fetching is idempotent.
+- `metric` uses `(configuration_id, recorded_at)` as its primary key. Re-fetching skips duplicate readings, and numeric POWER corrections can replace stored values.
 - POWER identity (`POWER_GPNR`, `POWER_ZP`) lives in env vars, not `configuration`; the POWER fetcher ignores `path`.
 - MCP runs inside the collector, read-only, no SDK. Add methods/tools in `dispatch` (`mcp.go`).
 - HTTP MCP (`MCP_ADDR`) is the only network surface: bearer token (`subtle.ConstantTimeCompare`), `Origin` header refused, body capped, plain HTTP behind loopback/Tailscale. Do not relax any of this.

@@ -67,7 +67,7 @@ func poll(
 	}
 }
 
-// collect fetches every metric in the group and inserts all readings at once.
+// collect fetches every metric in the group and writes the readings in batches.
 func collect(
 	ctx context.Context,
 	q *db.Queries,
@@ -76,6 +76,7 @@ func collect(
 ) {
 	now := time.Now()
 	rows := make([]db.InsertMetricParams, 0, len(group))
+	var powerRows []db.InsertMetricParams
 	for _, cfg := range group {
 		fetch, ok := fetchers[cfg.Module]
 		if !ok {
@@ -88,11 +89,19 @@ func collect(
 			continue
 		}
 		for _, r := range readings {
-			rows = append(rows, row(cfg, r, now))
+			reading := row(cfg, r, now)
+			if cfg.Module == "POWER" {
+				powerRows = append(powerRows, reading)
+			} else {
+				rows = append(rows, reading)
+			}
 		}
 	}
 	if err := q.InsertMetrics(ctx, rows); err != nil {
 		log.Printf("insert %d metrics: %v", len(rows), err)
+	}
+	if err := q.UpsertPowerMetrics(ctx, powerRows); err != nil {
+		log.Printf("upsert %d power readings: %v", len(powerRows), err)
 	}
 }
 

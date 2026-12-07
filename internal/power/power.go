@@ -7,7 +7,9 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,19 +22,22 @@ import (
 
 var client = &http.Client{Timeout: 30 * time.Second}
 
-// backfillDays is how many past days every fetch re-requests. Inserts are
-// idempotent, so a failed or incomplete day is filled in by a later run.
+// backfillDays is how many past days every fetch re-requests. A later run
+// fills missing intervals and picks up revised readings.
 // Verified against the Salzburg Netz API description (2026-10-07): a request
 // may span up to three years, data updates once a day, and more than 90% of a
 // day is available by 10-12h, so yesterday is often incomplete on first fetch.
 const backfillDays = 7
 
-// profileRecord is one 15-minute sample; only stored fields are decoded.
+const unavailableQuality = "Wert ist nicht vorhanden"
+
+// profileRecord is one 15-minute sample from Salzburg Netz.
 type profileRecord struct {
 	Datum   string `json:"Datum"`   // dd.mm.yyyy
 	Uhrzeit string `json:"Uhrzeit"` // HH:MM:SS, interval start
 	UTC     string `json:"UTC"`     // offset in hours, for example "+2"
 	Wert    string `json:"Wert"`    // value, comma decimal separator
+	Quality string `json:"Qualität_Beschreibung"`
 }
 
 // Fetcher returns a collector.Fetch for the last backfillDays days up to
@@ -44,8 +49,8 @@ func Fetcher(baseURL, token, gpnr, zp string) collector.Fetch {
 	}
 }
 
-// Fetch returns one reading per 15-minute interval from day from to day to,
-// both inclusive ("yyyy-mm-dd").
+// Fetch returns available 15-minute readings for days with recorded consumption
+// in the inclusive date range from through to ("yyyy-mm-dd").
 func Fetch(
 	ctx context.Context,
 	baseURL, token, gpnr, zp, from, to string,
@@ -81,21 +86,38 @@ func Fetch(
 	return readings(records)
 }
 
-// readings converts decoded profile records into timestamped readings with a
-// dot decimal separator.
+// readings keeps the first available value for each instant on days with consumption.
 func readings(records []profileRecord) ([]collector.Reading, error) {
-	out := make([]collector.Reading, 0, len(records))
-	for _, r := range records {
-		at, err := recordTime(r.Datum, r.Uhrzeit, r.UTC)
+	result := make([]collector.Reading, 0, len(records))
+	seen := make(map[time.Time]struct{}, len(records))
+	daysWithConsumption := make(map[string]bool)
+	for _, record := range records {
+		if strings.TrimSpace(record.Quality) == unavailableQuality {
+			continue
+		}
+		recordedAt, err := recordTime(record.Datum, record.Uhrzeit, record.UTC)
 		if err != nil {
 			return nil, fmt.Errorf("power: %w", err)
 		}
-		out = append(out, collector.Reading{
-			Value:      strings.ReplaceAll(r.Wert, ",", "."),
-			RecordedAt: at,
+		instant := recordedAt.UTC()
+		if _, exists := seen[instant]; exists {
+			continue
+		}
+		seen[instant] = struct{}{}
+		value := strings.ReplaceAll(record.Wert, ",", ".")
+		consumption, parseError := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if parseError == nil && consumption != 0 &&
+			!math.IsNaN(consumption) && !math.IsInf(consumption, 0) {
+			daysWithConsumption[recordedAt.Format(time.DateOnly)] = true
+		}
+		result = append(result, collector.Reading{
+			Value:      value,
+			RecordedAt: recordedAt,
 		})
 	}
-	return out, nil
+	return slices.DeleteFunc(result, func(reading collector.Reading) bool {
+		return !daysWithConsumption[reading.RecordedAt.Format(time.DateOnly)]
+	}), nil
 }
 
 // recordTime builds a sample's instant from date, time and hour offset ("+2").

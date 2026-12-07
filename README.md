@@ -108,6 +108,8 @@ claude mcp add --transport http homepoll http://127.0.0.1:8080/mcp \
 | `make up` / `make down`        | Local PostgreSQL + Grafana                                                       |
 | `make docker`                  | Container image (`IMAGE=name:tag`)                                               |
 
+Database integration tests require a successful connection when `TEST_DATABASE_URL` is set. Otherwise, they try the local Compose database and skip if it is unavailable.
+
 ## CI/CD
 
 The deploy verifies that the new collector stays up and stores a boiler temperature after startup. If verification fails, the job fails and restores the previous container when available. Grafana is updated after the collector passes the check.

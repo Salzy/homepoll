@@ -1,6 +1,5 @@
 -- +goose Up
--- Installation-specific addresses from the ETAtouch menu. Read the four
--- physical probes directly because the logical middle sensor is unavailable.
+-- Read the four physical probes because the logical middle sensor is unavailable.
 INSERT INTO configuration (module, name, description, unit, path, type, poll_interval)
 VALUES
   ('HEATER', 'heating_circuit_mode', 'Detailed radiator circuit state including heating and setback.', NULL, '/264/10101/0/0/12090', 'text', 60),

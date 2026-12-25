@@ -34,7 +34,6 @@ func (m *Mock) Fetcher() collector.Fetch {
 	}
 }
 
-// Fixed examples for controller settings, states and infrequent events.
 var diagnosticExamples = map[string]string{
 	"electrical_line_neutral":                     "OK",
 	"electrical_drive_supply":                     "Ein",

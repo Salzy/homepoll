@@ -73,8 +73,7 @@ VALUES
   ('HEATER', 'electrical_suction_turbine', 'Pellet suction turbine state.', NULL, '/264/10891/0/11042/0', 'text', 10),
   ('HEATER', 'electrical_ignition_monitor', 'Ignition monitoring status.', NULL, '/264/10891/0/0/13628', 'text', 60);
 
--- Only compare the two counters over the same observed quarter-hour.
--- Reject resets per meter before adding them so one cannot hide the other.
+-- Check each meter separately so a rise on one cannot hide a reset on the other.
 -- +goose StatementBegin
 CREATE FUNCTION eta_electricity_intervals(range_start timestamptz, range_end timestamptz)
 RETURNS TABLE (recorded_at timestamptz, elapsed interval, boiler_kwh float8, hydraulic_kwh float8)

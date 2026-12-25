@@ -17,7 +17,7 @@ import (
 )
 
 // Value is a decoded <value> element: Str is the display string, Num the scaled
-// body. NumOK is false when unavailable ("xxx" or a non-numeric body).
+// body. NumOK is false for unavailable displays or a non-numeric body.
 type Value struct {
 	Str   string
 	Num   float64
@@ -39,12 +39,23 @@ type etaResponse struct {
 var client = &http.Client{Timeout: 10 * time.Second}
 
 // Fetcher returns a collector.Fetch for the heater at baseURL, yielding one
-// current reading. An unavailable numeric value is skipped, leaving a gap.
+// current reading. All polling intervals share a request budget per boiler.
+// Unavailable readings leave gaps.
 func Fetcher(baseURL string) collector.Fetch {
+	// Spread bursts when minute, five-minute, quarter-hour and hourly polls coincide.
+	requestSlots := time.Tick(100 * time.Millisecond)
 	return func(ctx context.Context, cfg db.Configuration) ([]collector.Reading, error) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-requestSlots:
+		}
 		v, err := Fetch(ctx, baseURL, cfg.Path)
 		if err != nil {
 			return nil, err
+		}
+		if unavailable(v.Str) {
+			return nil, nil
 		}
 		if cfg.Type == "numeric" {
 			if !v.NumOK {
@@ -83,11 +94,15 @@ func Fetch(ctx context.Context, baseURL, path string) (Value, error) {
 	return decode(r.Value), nil
 }
 
-// decode scales the body by scaleFactor (default 1). strValue "xxx" wins over
-// the body, which may hold a stale 0.
+func unavailable(display string) bool {
+	return display == "xxx" || display == "---"
+}
+
+// decode scales the body by scaleFactor (default 1). Unavailable display
+// markers take precedence over a stale numeric body.
 func decode(v etaValue) Value {
 	out := Value{Str: strings.TrimSpace(v.StrValue)}
-	if out.Str == "xxx" {
+	if unavailable(out.Str) {
 		return out
 	}
 	n, err := strconv.ParseFloat(strings.TrimSpace(v.Raw), 64)

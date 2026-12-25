@@ -1,10 +1,13 @@
 -- +goose Up
 -- Group the meters and actuator states on the same clock for short events.
-UPDATE configuration SET poll_interval = 10
-WHERE module = 'HEATER' AND name IN ('boiler_electrical_power', 'hydraulic_electrical_power', 'igniter_state');
-
 INSERT INTO configuration (module, name, description, unit, path, type, poll_interval)
 VALUES
+  ('HEATER', 'igniter_state', 'Igniter output state.', NULL, '/264/10891/0/0/12163', 'text', 10),
+  ('HEATER', 'boiler_electrical_energy', 'Cumulative boiler electricity use.', 'kWh', '/264/10891/0/0/14943', 'numeric', 900),
+  ('HEATER', 'heating_system_electrical_energy', 'Cumulative auxiliary heating equipment electricity use.', 'kWh', '/264/10891/0/0/14945', 'numeric', 900),
+  ('HEATER', 'boiler_electrical_power', 'Boiler electrical power.', 'W', '/264/10911/0/0/6670', 'numeric', 10),
+  ('HEATER', 'hydraulic_electrical_power', 'Hydraulic equipment electrical power.', 'W', '/264/10911/0/0/6702', 'numeric', 10),
+  ('HEATER', 'mains_voltage', 'Mains supply voltage at the controller.', 'V', '/264/10911/0/0/11411', 'numeric', 300),
   ('HEATER', 'electrical_line_neutral', 'Line and neutral check.', NULL, '/264/10911/0/0/6671', 'text', 300),
   ('HEATER', 'electrical_drive_supply', '24 V drive supply.', NULL, '/264/10911/0/0/6616', 'text', 300),
   ('HEATER', 'electrical_fuse_f12', 'Fuse F12.', NULL, '/264/10911/0/0/6627', 'text', 300),
@@ -73,6 +76,14 @@ VALUES
   ('HEATER', 'electrical_suction_turbine', 'Pellet suction turbine state.', NULL, '/264/10891/0/11042/0', 'text', 10),
   ('HEATER', 'electrical_ignition_monitor', 'Ignition monitoring status.', NULL, '/264/10891/0/0/13628', 'text', 60);
 
+CREATE VIEW eta_electrical_power AS
+SELECT m.recorded_at,
+       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS boiler,
+       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS hydraulics
+FROM metric m JOIN configuration c ON c.id = m.configuration_id
+WHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')
+GROUP BY m.recorded_at;
+
 -- Check each meter separately so a rise on one cannot hide a reset on the other.
 -- +goose StatementBegin
 CREATE FUNCTION eta_electricity_intervals(range_start timestamptz, range_end timestamptz)
@@ -100,12 +111,16 @@ $$;
 -- +goose StatementEnd
 
 -- +goose Down
+DROP VIEW eta_electrical_power;
 DROP FUNCTION eta_electricity_intervals(timestamptz, timestamptz);
-UPDATE configuration SET poll_interval = 60
-WHERE module = 'HEATER' AND name IN ('boiler_electrical_power', 'hydraulic_electrical_power', 'igniter_state');
-
-CREATE TEMP TABLE removed_electrical_metrics ON COMMIT DROP AS
+CREATE TEMP TABLE removed_metrics ON COMMIT DROP AS
 SELECT id FROM configuration WHERE module = 'HEATER' AND name IN (
+  'igniter_state',
+  'boiler_electrical_energy',
+  'heating_system_electrical_energy',
+  'boiler_electrical_power',
+  'hydraulic_electrical_power',
+  'mains_voltage',
   'electrical_line_neutral',
   'electrical_drive_supply',
   'electrical_fuse_f12',
@@ -174,5 +189,5 @@ SELECT id FROM configuration WHERE module = 'HEATER' AND name IN (
   'electrical_suction_turbine',
   'electrical_ignition_monitor'
 );
-DELETE FROM metric WHERE configuration_id IN (SELECT id FROM removed_electrical_metrics);
-DELETE FROM configuration WHERE id IN (SELECT id FROM removed_electrical_metrics);
+DELETE FROM metric WHERE configuration_id IN (SELECT id FROM removed_metrics);
+DELETE FROM configuration WHERE id IN (SELECT id FROM removed_metrics);

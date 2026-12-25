@@ -1,6 +1,29 @@
 -- +goose Up
+-- Read the four physical probes because the logical middle sensor is unavailable.
 INSERT INTO configuration (module, name, description, unit, path, type, poll_interval)
 VALUES
+  ('HEATER', 'heating_circuit_mode', 'Detailed radiator circuit state including heating and setback.', NULL, '/264/10101/0/0/12090', 'text', 60),
+  ('HEATER', 'heating_circuit_pump', 'Radiator circuit pump state.', NULL, '/264/10101/0/0/13922', 'text', 60),
+  ('HEATER', 'heating_curve_temperature', 'Calculated heating curve flow temperature.', 'C', '/264/10101/0/0/12111', 'numeric', 60),
+  ('HEATER', 'filtered_outside_temperature', 'Delayed outdoor temperature used by the heating circuit.', 'C', '/264/10101/12095/0/1073', 'numeric', 300),
+  ('HEATER', 'heating_curve_at_plus_10', 'Flow setting at +10 C outside.', 'C', '/264/10101/0/0/12103', 'numeric', 900),
+  ('HEATER', 'heating_curve_at_minus_10', 'Flow setting at -10 C outside.', 'C', '/264/10101/0/0/12104', 'numeric', 900),
+  ('HEATER', 'heating_curve_slider', 'Heating curve slider position.', '%', '/264/10101/0/0/12240', 'numeric', 900),
+  ('HEATER', 'flow_setback', 'Flow temperature reduction during setback.', 'K', '/264/10101/0/0/12107', 'numeric', 900),
+  ('HEATER', 'heating_limit', 'Outdoor cutoff during normal heating.', 'C', '/264/10101/0/0/12096', 'numeric', 900),
+  ('HEATER', 'setback_limit', 'Outdoor cutoff during setback.', 'C', '/264/10101/0/0/12097', 'numeric', 900),
+  ('HEATER', 'buffer_top_temperature', 'Buffer sensor 1 at the top.', 'C', '/264/10601/0/11327/0', 'numeric', 300),
+  ('HEATER', 'buffer_upper_middle_temperature', 'Buffer sensor 2 from the top.', 'C', '/264/10601/0/11328/0', 'numeric', 300),
+  ('HEATER', 'buffer_lower_middle_temperature', 'Buffer sensor 3 from the top.', 'C', '/264/10601/0/11329/0', 'numeric', 300),
+  ('HEATER', 'buffer_bottom_temperature', 'Buffer sensor 4 at the bottom.', 'C', '/264/10601/0/11330/0', 'numeric', 300),
+  ('HEATER', 'buffer_top_target', 'Requested temperature at the top of the buffer.', 'C', '/264/10601/0/0/13194', 'numeric', 300),
+  ('HEATER', 'boiler_return_temperature', 'Boiler return temperature after return mixing.', 'C', '/264/10891/0/0/12220', 'numeric', 300),
+  ('HEATER', 'flue_gas_chamber_temperature', 'Flue gas temperature in the reversing chamber.', 'C', '/264/10891/0/0/14741', 'numeric', 300),
+  ('HEATER', 'hot_water_volume', 'Cumulative fresh water module volume. Use differences for consumption.', 'm³', '/79/10531/0/0/2274', 'numeric', 300),
+  ('HEATER', 'hot_water_temperature', 'Fresh water module outlet temperature. May cool when idle.', 'C', '/79/10531/0/0/12291', 'numeric', 60),
+  ('HEATER', 'hot_water_target', 'Fresh water module temperature setting.', 'C', '/79/10531/0/0/12293', 'numeric', 900),
+  ('HEATER', 'hot_water_mode', 'Detailed fresh water module state.', NULL, '/79/10531/0/0/12195', 'text', 60),
+  ('HEATER', 'boiler_pump_output', 'Boiler pump control output, independent of the radiator circuit pump.', '%', '/264/10891/0/0/12414', 'numeric', 60),
   ('HEATER', 'boiler_pump_mode', 'Boiler pump operating state.', NULL, '/264/10891/0/0/13219', 'text', 60),
   ('HEATER', 'heat_meter_flow', 'Water flow through the boiler heat meter.', 'm³/h', '/264/10891/14877/0/2272', 'numeric', 60),
   ('HEATER', 'heat_meter_supply_temperature', 'Supply temperature at the boiler heat meter.', 'C', '/264/10891/14877/0/2271', 'numeric', 60),
@@ -14,7 +37,6 @@ VALUES
   ('HEATER', 'combustion_differential_pressure', 'Differential pressure across the measuring orifice.', 'Pa', '/264/10891/0/0/12166', 'numeric', 60),
   ('HEATER', 'residual_oxygen', 'Measured residual oxygen in the flue gas.', '%', '/264/10891/0/0/12164', 'numeric', 60),
   ('HEATER', 'residual_oxygen_target', 'Residual oxygen target.', '%', '/264/10891/12004/0/1055', 'numeric', 60),
-  ('HEATER', 'igniter_state', 'Igniter output state.', NULL, '/264/10891/0/0/12163', 'text', 60),
   ('HEATER', 'grate_state', 'Combustion grate state.', NULL, '/264/10891/0/0/14023', 'text', 300),
   ('HEATER', 'ash_removal_mode', 'Ash removal state.', NULL, '/264/10891/0/0/12050', 'text', 300),
   ('HEATER', 'last_ignition_duration', 'Duration of the latest ignition.', 's', '/264/10891/0/0/13346', 'numeric', 900),
@@ -35,11 +57,6 @@ VALUES
   ('HEATER', 'pellet_stock', 'Estimated bulk pellet stock.', 'kg', '/264/10201/0/0/12015', 'numeric', 900),
   ('HEATER', 'pellet_extraction_mode', 'Bulk pellet extraction state.', NULL, '/264/10201/0/0/12423', 'text', 300),
   ('HEATER', 'extraction_screw_runtime', 'Cumulative bulk pellet extraction screw runtime.', 's', '/264/10201/0/0/12236', 'numeric', 900),
-  ('HEATER', 'boiler_electrical_energy', 'Cumulative boiler electricity use.', 'kWh', '/264/10891/0/0/14943', 'numeric', 900),
-  ('HEATER', 'heating_system_electrical_energy', 'Cumulative auxiliary heating equipment electricity use.', 'kWh', '/264/10891/0/0/14945', 'numeric', 900),
-  ('HEATER', 'boiler_electrical_power', 'Boiler electrical power.', 'W', '/264/10911/0/0/6670', 'numeric', 60),
-  ('HEATER', 'hydraulic_electrical_power', 'Hydraulic equipment electrical power.', 'W', '/264/10911/0/0/6702', 'numeric', 60),
-  ('HEATER', 'mains_voltage', 'Mains supply voltage at the controller.', 'V', '/264/10911/0/0/11411', 'numeric', 300),
   ('HEATER', 'hot_water_flow', 'Instantaneous domestic hot water flow, short draws may fall between samples.', 'l/min', '/79/10531/12785/0/1073', 'numeric', 60),
   ('HEATER', 'hot_water_primary_supply', 'Supply temperature on the buffer side of the fresh water module.', 'C', '/79/10531/0/0/12690', 'numeric', 60),
   ('HEATER', 'hot_water_primary_return', 'Return temperature on the buffer side of the fresh water module.', 'C', '/79/10531/0/0/12292', 'numeric', 60),
@@ -79,9 +96,30 @@ VALUES
   ('HEATER', 'buffer_complete_charge', 'Always finish charging the buffer setting.', NULL, '/264/10601/0/0/15194', 'text', 3600);
 
 -- +goose Down
-CREATE TEMP TABLE removed_diagnostics ON COMMIT DROP AS
-SELECT id FROM configuration
-WHERE module = 'HEATER' AND name IN (
+CREATE TEMP TABLE removed_metrics ON COMMIT DROP AS
+SELECT id FROM configuration WHERE module = 'HEATER' AND name IN (
+  'heating_circuit_mode',
+  'heating_circuit_pump',
+  'heating_curve_temperature',
+  'filtered_outside_temperature',
+  'heating_curve_at_plus_10',
+  'heating_curve_at_minus_10',
+  'heating_curve_slider',
+  'flow_setback',
+  'heating_limit',
+  'setback_limit',
+  'buffer_top_temperature',
+  'buffer_upper_middle_temperature',
+  'buffer_lower_middle_temperature',
+  'buffer_bottom_temperature',
+  'buffer_top_target',
+  'boiler_return_temperature',
+  'flue_gas_chamber_temperature',
+  'hot_water_volume',
+  'hot_water_temperature',
+  'hot_water_target',
+  'hot_water_mode',
+  'boiler_pump_output',
   'boiler_pump_mode',
   'heat_meter_flow',
   'heat_meter_supply_temperature',
@@ -95,7 +133,6 @@ WHERE module = 'HEATER' AND name IN (
   'combustion_differential_pressure',
   'residual_oxygen',
   'residual_oxygen_target',
-  'igniter_state',
   'grate_state',
   'ash_removal_mode',
   'last_ignition_duration',
@@ -116,11 +153,6 @@ WHERE module = 'HEATER' AND name IN (
   'pellet_stock',
   'pellet_extraction_mode',
   'extraction_screw_runtime',
-  'boiler_electrical_energy',
-  'heating_system_electrical_energy',
-  'boiler_electrical_power',
-  'hydraulic_electrical_power',
-  'mains_voltage',
   'hot_water_flow',
   'hot_water_primary_supply',
   'hot_water_primary_return',
@@ -159,6 +191,5 @@ WHERE module = 'HEATER' AND name IN (
   'buffer_extra_charge_schedule',
   'buffer_complete_charge'
 );
-
-DELETE FROM metric WHERE configuration_id IN (SELECT id FROM removed_diagnostics);
-DELETE FROM configuration WHERE id IN (SELECT id FROM removed_diagnostics);
+DELETE FROM metric WHERE configuration_id IN (SELECT id FROM removed_metrics);
+DELETE FROM configuration WHERE id IN (SELECT id FROM removed_metrics);

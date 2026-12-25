@@ -74,7 +74,11 @@ func poll(
 	defer ticker.Stop()
 
 	for {
-		if err := collect(ctx, q, group, fetchers); err != nil {
+		// A late actuator state must not be paired with power from the previous interval.
+		pollContext, cancel := context.WithTimeout(ctx, interval)
+		err := collect(pollContext, q, group, fetchers)
+		cancel()
+		if err != nil {
 			log.Printf("collect: %v", err)
 		}
 		select {
@@ -103,6 +107,9 @@ func collect(
 			continue
 		}
 		readings, err := fetch(ctx, cfg)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if err != nil {
 			collectionError = errors.Join(
 				collectionError,

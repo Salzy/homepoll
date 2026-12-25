@@ -2,6 +2,7 @@ package eta
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -124,9 +125,10 @@ func TestDecode(t *testing.T) {
 // TestFetcher: numeric stores the scaled number, text stores strValue, "xxx" is skipped.
 func TestFetcher(t *testing.T) {
 	responses := map[string]string{
-		"/user/var/num": valueXML(`strValue="557" scaleFactor="10"`, "5573"),
-		"/user/var/txt": valueXML(`strValue="Heizen" scaleFactor="1"`, "1802"),
-		"/user/var/xxx": valueXML(`strValue="xxx" scaleFactor="1000"`, "0"),
+		"/user/var/num":      valueXML(`strValue="557" scaleFactor="10"`, "5573"),
+		"/user/var/txt":      valueXML(`strValue="Heizen" scaleFactor="1"`, "1802"),
+		"/user/var/xxx":      valueXML(`strValue="xxx" scaleFactor="1000"`, "0"),
+		"/user/var/inactive": valueXML(`strValue="---" scaleFactor="10"`, "54"),
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, ok := responses[r.URL.Path]
@@ -148,6 +150,8 @@ func TestFetcher(t *testing.T) {
 	}{
 		{"numeric", db.Configuration{Name: "n", Path: "/num", Type: "numeric"}, 1, "557.3"},
 		{"text", db.Configuration{Name: "t", Path: "/txt", Type: "text"}, 1, "Heizen"},
+		{"unavailable state", db.Configuration{Path: "/xxx", Type: "text"}, 0, ""},
+		{"inactive numeric", db.Configuration{Path: "/inactive", Type: "numeric"}, 0, ""},
 		{
 			"unavailable numeric is skipped",
 			db.Configuration{Name: "x", Path: "/xxx", Type: "numeric"},
@@ -168,5 +172,14 @@ func TestFetcher(t *testing.T) {
 				t.Errorf("value = %q, want %q", got[0].Value, c.wantVal)
 			}
 		})
+	}
+}
+
+func TestCancelledPoll(t *testing.T) {
+	fetch := Fetcher("http://unused.invalid")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := fetch(ctx, db.Configuration{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation while waiting for a request slot, got %v", err)
 	}
 }

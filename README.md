@@ -99,7 +99,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | `combustion_differential_pressure`                  | HEATER | Pa   | 60           |
 | `residual_oxygen`                                   | HEATER | %    | 60           |
 | `residual_oxygen_target`                            | HEATER | %    | 60           |
-| `igniter_state` (text)                              | HEATER | -    | 60           |
+| `igniter_state` (text)                              | HEATER | -    | 10           |
 | `grate_state` (text)                                | HEATER | -    | 300          |
 | `ash_removal_mode` (text)                           | HEATER | -    | 300          |
 | `last_ignition_duration`                            | HEATER | s    | 900          |
@@ -122,8 +122,8 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | `extraction_screw_runtime`                          | HEATER | s    | 900          |
 | `boiler_electrical_energy`                          | HEATER | kWh  | 900          |
 | `heating_system_electrical_energy`                  | HEATER | kWh  | 900          |
-| `boiler_electrical_power`                           | HEATER | W    | 60           |
-| `hydraulic_electrical_power`                        | HEATER | W    | 60           |
+| `boiler_electrical_power`                           | HEATER | W    | 10           |
+| `hydraulic_electrical_power`                        | HEATER | W    | 10           |
 | `mains_voltage`                                     | HEATER | V    | 300          |
 | `hot_water_flow`                                    | HEATER | l/min | 60           |
 | `hot_water_primary_supply`                          | HEATER | C    | 60           |
@@ -163,6 +163,85 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | `buffer_extra_charge_schedule` (text)               | HEATER | -    | 3600         |
 | `buffer_complete_charge` (text)                     | HEATER | -    | 3600         |
 | `electricity_consumption`                           | POWER  | kWh  | 86400        |
+
+### ETA electricity dashboard
+
+Open **Homepoll - ETA electricity** (`homepoll-eta-electricity`) for the heating installation. The existing Power dashboard covers the household grid meter.
+
+- Power, ignition, suction and extraction motor current are sampled together every ten seconds. These are sequential requests so brief transitions can be missed.
+- The event table estimates gross boiler watt-hours during observed ignition and suction runs. It includes concurrent boiler loads. Component channels overlap with the mains measurements and are never added to them.
+- Consumption and cost use paired changes in the boiler and auxiliary energy counters. Both samples must be in range. Missing pairs, resets and gaps over 22.5 minutes are excluded. The daily breakdown uses the Vienna date of the interval end. The editable price defaults to the same example rate as the household dashboard.
+- The electrical diagnostics table includes all individual inputs, switches, fuses and outputs. Terminal names follow the ETA menu. Signal frequencies are sensor readings, not mains frequency.
+
+| Additional electrical metric | Unit | Interval (s) |
+| --- | --- | --- |
+| `electrical_line_neutral` | text | 300 |
+| `electrical_drive_supply` | text | 300 |
+| `electrical_fuse_f12` | text | 300 |
+| `electrical_fuse_f14` | text | 300 |
+| `electrical_fuse_f15` | text | 300 |
+| `electrical_fuse_f16` | text | 300 |
+| `electrical_switch_s143` | text | 300 |
+| `electrical_switch_s142` | text | 300 |
+| `electrical_switch_s145_service` | text | 300 |
+| `electrical_switch_s149_cover` | text | 300 |
+| `electrical_switch_s145_limiter` | text | 300 |
+| `electrical_input_s701` | text | 300 |
+| `electrical_voltage_s701` | V | 300 |
+| `electrical_voltage_s701_air` | V | 300 |
+| `electrical_voltage_s702_air` | V | 300 |
+| `electrical_frequency_s703` | Hz | 300 |
+| `electrical_voltage_s703` | V | 300 |
+| `electrical_input_s714` | text | 300 |
+| `electrical_input_s715` | text | 300 |
+| `electrical_input_s715_2` | text | 300 |
+| `electrical_frequency_s716` | Hz | 300 |
+| `electrical_heat_supply` | text | 300 |
+| `electrical_output_s144` | text | 60 |
+| `electrical_direction_s144` | text | 60 |
+| `electrical_current_s144` | A | 60 |
+| `electrical_power_s144` | W | 60 |
+| `electrical_power_factor_s144` | - | 60 |
+| `electrical_suction_output` | text | 10 |
+| `electrical_current_s152` | A | 60 |
+| `electrical_power_s152` | W | 60 |
+| `electrical_oxygen_sensor_resistance` | Ohm | 300 |
+| `electrical_oxygen_heater_voltage` | V | 60 |
+| `electrical_oxygen_signal` | mV | 300 |
+| `electrical_oxygen_corrected_signal` | mV | 300 |
+| `electrical_igniter_current` | A | 10 |
+| `electrical_extraction_motor_current` | A | 10 |
+| `electrical_extraction_motor_minimum_current` | A | 3600 |
+| `electrical_extraction_motor_rated_current` | A | 3600 |
+| `electrical_extraction_motor_maximum_current` | A | 3600 |
+| `electrical_extraction_motor_heating` | % | 300 |
+| `electrical_voltage_s513` | V | 300 |
+| `electrical_voltage_s514` | V | 300 |
+| `electrical_voltage_s515` | V | 300 |
+| `electrical_voltage_s516` | V | 300 |
+| `electrical_input_s513` | text | 300 |
+| `electrical_input_s514` | text | 300 |
+| `electrical_input_s515` | text | 300 |
+| `electrical_input_s516` | text | 300 |
+| `electrical_output_s2` | text | 300 |
+| `electrical_output_s3` | text | 300 |
+| `electrical_output_s4` | text | 300 |
+| `electrical_output_s5` | text | 300 |
+| `electrical_output_s10` | text | 300 |
+| `electrical_output_s6_la` | text | 300 |
+| `electrical_output_s6_lz` | text | 300 |
+| `electrical_output_s8_la` | text | 300 |
+| `electrical_output_s8_lz` | text | 300 |
+| `electrical_output_s7` | text | 300 |
+| `electrical_output_s149` | text | 300 |
+| `electrical_output_s152` | text | 300 |
+| `electrical_output_s153` | text | 300 |
+| `electrical_output_s150_a` | text | 300 |
+| `electrical_output_s150_z` | text | 300 |
+| `electrical_output_s147` | text | 300 |
+| `electrical_output_s151` | text | 300 |
+| `electrical_suction_turbine` | text | 10 |
+| `electrical_ignition_monitor` | text | 60 |
 
 ## Configuration (`.env`)
 

@@ -1,0 +1,759 @@
+{
+  "title": "Homepoll - ETA electricity",
+  "uid": "homepoll-eta-electricity",
+  "schemaVersion": 39,
+  "editable": true,
+  "timezone": "Europe/Vienna",
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "kwh_price",
+        "label": "Electricity price (EUR/kWh)",
+        "type": "textbox",
+        "query": "0.25",
+        "current": {
+          "text": "0.25",
+          "value": "0.25"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Latest combined draw",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "description": "Boiler plus hydraulics. Blank if the latest sample is missing or stale.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "watt",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH paired AS (SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at) SELECT \"Boiler\" + \"Hydraulics\" FROM paired WHERE time >= $__timeTo()::timestamptz - interval '30 seconds' ORDER BY time DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Peak combined draw",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "description": "Maximum simultaneous draw sampled in this range.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "watt",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH paired AS (SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at) SELECT max(\"Boiler\" + \"Hydraulics\") FROM paired"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Measured electricity",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "description": "Only paired counter changes wholly within the range count. See daily coverage for gaps or resets.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "kwatth",
+          "decimals": 3,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT sum(boiler_kwh + hydraulic_kwh) FROM eta_electricity_intervals($__timeFrom()::timestamptz, $__timeTo()::timestamptz)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Estimated cost",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "description": "Only paired counter changes wholly within the range count. See daily coverage for gaps or resets. Uses the price above.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT sum(boiler_kwh + hydraulic_kwh) * NULLIF(${kwh_price:sqlstring}, '')::numeric FROM eta_electricity_intervals($__timeFrom()::timestamptz, $__timeTo()::timestamptz)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Power draw",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "type": "timeseries",
+      "description": "Two separate controller channels sampled every ten seconds.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "watt",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1.6,
+            "fillOpacity": 9,
+            "spanNulls": 15000,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Mains voltage",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "type": "timeseries",
+      "description": "Voltage at the ETA controller sampled every five minutes.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "volt",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1.6,
+            "fillOpacity": 9,
+            "spanNulls": 450000,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'mains_voltage') AS \"Supply\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('mains_voltage')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Ignition and pellet suction · estimated boiler energy",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 15,
+        "h": 9
+      },
+      "type": "table",
+      "description": "Gross boiler electricity during each active output, including other boiler loads. The estimate holds each reading until the next sample for up to 15 seconds. Partial events lack a boundary or measurement. Overlapping events must not be added.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "decimals": 2,
+          "custom": {
+            "minWidth": 65
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First observed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 172
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Coverage"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed (s)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak (W)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Boiler (Wh)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH samples AS (\n  SELECT m.recorded_at AS observed,\n         max(value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS watts,\n         max(value_text) FILTER (WHERE c.name = 'igniter_state') AS ignition,\n         max(value_text) FILTER (WHERE c.name = 'electrical_suction_turbine') AS suction\n  FROM metric m JOIN configuration c ON c.id = m.configuration_id\n  WHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'igniter_state', 'electrical_suction_turbine')\n    AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\n  GROUP BY m.recorded_at\n), states AS (\n  SELECT observed, watts, operation, state,\n         lag(state) OVER w AS previous_state, lead(state) OVER w AS next_state,\n         observed - lag(observed) OVER w AS previous_gap,\n         lead(observed) OVER w - observed AS duration\n  FROM samples CROSS JOIN LATERAL (VALUES ('Ignition', ignition), ('Pellet suction', suction)) AS signals(operation, state)\n  WINDOW w AS (PARTITION BY operation ORDER BY observed)\n), runs AS (\n  SELECT *, count(*) FILTER (WHERE previous_state IS DISTINCT FROM 'Ein' OR previous_gap > interval '15 seconds')\n            OVER (PARTITION BY operation ORDER BY observed) AS run_number\n  FROM states WHERE state = 'Ein'\n)\nSELECT min(observed) AS \"First observed\", operation AS \"Operation\",\n       CASE WHEN bool_or(previous_state = 'Aus' AND previous_gap <= interval '15 seconds')\n             AND bool_or(next_state = 'Aus' AND duration <= interval '15 seconds')\n             AND count(watts) = count(*) THEN 'Complete' ELSE 'Partial' END AS \"Coverage\",\n       sum(extract(epoch FROM duration)) FILTER (WHERE duration <= interval '15 seconds' AND next_state IN ('Ein','Aus')) AS \"Observed (s)\",\n       max(watts) AS \"Peak (W)\",\n       sum(watts * extract(epoch FROM duration) / 3600) FILTER (WHERE duration <= interval '15 seconds' AND next_state IN ('Ein','Aus')) AS \"Boiler (Wh)\"\nFROM runs GROUP BY operation, run_number ORDER BY min(observed) DESC, operation"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Igniter and pellet extraction current",
+      "gridPos": {
+        "x": 15,
+        "y": 13,
+        "w": 9,
+        "h": 9
+      },
+      "type": "timeseries",
+      "description": "The screw transports pellets. The suction turbine is tracked separately by its switching state.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "amp",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1.6,
+            "fillOpacity": 9,
+            "spanNulls": 15000,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'electrical_igniter_current') AS \"Igniter\",\n       max(m.value_num) FILTER (WHERE c.name = 'electrical_extraction_motor_current') AS \"Extraction screw\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('electrical_igniter_current', 'electrical_extraction_motor_current')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Daily electricity and measured hours",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 15,
+        "h": 9
+      },
+      "type": "table",
+      "description": "Only paired counter changes wholly within the range count. See daily coverage for gaps or resets. Intervals are assigned to their end date in Vienna. Hours indicate observed time.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "decimals": 3,
+          "custom": {
+            "minWidth": 65
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Day"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hours"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cost (EUR)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hydraulics (kWh)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(recorded_at AT TIME ZONE 'Europe/Vienna', 'YYYY-MM-DD') AS \"Day\",\n       sum(boiler_kwh) AS \"Boiler (kWh)\", sum(hydraulic_kwh) AS \"Hydraulics (kWh)\",\n       sum(boiler_kwh + hydraulic_kwh) AS \"Total (kWh)\",\n       round((sum(boiler_kwh + hydraulic_kwh) * NULLIF(${kwh_price:sqlstring}, '')::numeric)::numeric, 2) AS \"Cost (EUR)\",\n       round(sum(extract(epoch FROM elapsed)) / 3600, 2) AS \"Hours\"\nFROM eta_electricity_intervals($__timeFrom()::timestamptz, $__timeTo()::timestamptz)\nGROUP BY 1 ORDER BY 1 DESC"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Output power by terminal",
+      "gridPos": {
+        "x": 15,
+        "y": 22,
+        "w": 9,
+        "h": 9
+      },
+      "type": "timeseries",
+      "description": "Submeter readings are excluded from the combined total.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "unit": "watt",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1.6,
+            "fillOpacity": 9,
+            "spanNulls": 90000,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'electrical_power_s144') AS \"S144\",\n       max(m.value_num) FILTER (WHERE c.name = 'electrical_power_s152') AS \"S152\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('electrical_power_s144', 'electrical_power_s152')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Electrical diagnostics at the end of the selected period",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 12
+      },
+      "type": "table",
+      "description": "Last recorded value per channel at or before the selected end time. Check the timestamp before interpreting an older measurement.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "-",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unit"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recorded"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT c.description AS \"Signal\", coalesce(latest.value_text,latest.value_num::text) AS \"Value\",\n       c.unit AS \"Unit\", latest.recorded_at AS \"Recorded\", c.name AS \"Metric\"\nFROM configuration c LEFT JOIN LATERAL (\n  SELECT recorded_at, value_text, value_num FROM metric\n  WHERE configuration_id = c.id AND recorded_at <= $__timeTo()::timestamptz\n  ORDER BY recorded_at DESC LIMIT 1\n) latest ON true\nWHERE c.module = 'HEATER' AND (starts_with(c.name, 'electrical_') OR c.name IN\n ('mains_voltage','igniter_state','boiler_electrical_power','hydraulic_electrical_power','boiler_electrical_energy','heating_system_electrical_energy'))\nORDER BY c.name"
+        }
+      ]
+    }
+  ]
+}

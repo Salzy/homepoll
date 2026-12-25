@@ -12,7 +12,7 @@ pellet_feed_output	/264/10891/0/0/12007	%	60	numeric	20	10	201	20.1
 combustion_differential_pressure	/264/10891/0/0/12166	Pa	60	numeric	37,6	10	376	37.6
 residual_oxygen	/264/10891/0/0/12164	%	60	numeric	7,2	100	715	7.15
 residual_oxygen_target	/264/10891/12004/0/1055	%	60	numeric	8,0	100	800	8
-igniter_state	/264/10891/0/0/12163		60	text	Aus	1	1040	Aus
+igniter_state	/264/10891/0/0/12163		10	text	Aus	1	1040	Aus
 grate_state	/264/10891/0/0/14023		300	text	Geschlossen	1	1131	Geschlossen
 ash_removal_mode	/264/10891/0/0/12050		300	text	Bereit	1	6880	Bereit
 last_ignition_duration	/264/10891/0/0/13346	s	900	numeric	4m  2s	10	2420	242
@@ -35,8 +35,8 @@ pellet_extraction_mode	/264/10201/0/0/12423		300	text	Aus	1	2060	Aus
 extraction_screw_runtime	/264/10201/0/0/12236	s	900	numeric	3h 4m	1	11059	11059
 boiler_electrical_energy	/264/10891/0/0/14943	kWh	900	numeric	85,44	1	85.4414	85.4414
 heating_system_electrical_energy	/264/10891/0/0/14945	kWh	900	numeric	18,70	1	18.702	18.702
-boiler_electrical_power	/264/10911/0/0/6670	W	60	numeric	23,2	1	23.1674	23.1674
-hydraulic_electrical_power	/264/10911/0/0/6702	W	60	numeric	7,8	1	7.83015	7.83015
+boiler_electrical_power	/264/10911/0/0/6670	W	10	numeric	23,2	1	23.1674	23.1674
+hydraulic_electrical_power	/264/10911/0/0/6702	W	10	numeric	7,8	1	7.83015	7.83015
 mains_voltage	/264/10911/0/0/11411	V	300	numeric	237,8	1	237.793	237.793
 hot_water_flow	/79/10531/12785/0/1073	l/min	60	numeric	0,00	1000	0	0
 hot_water_primary_supply	/79/10531/0/0/12690	C	60	numeric	30	10	300	30
@@ -75,3 +75,70 @@ buffer_stop_temperature	/264/10601/0/0/13225	C	3600	numeric	10	10	100	10
 buffer_top_hysteresis	/264/10601/0/0/12325	K	3600	numeric	6	10	60	6
 buffer_extra_charge_schedule	/264/10601/0/0/13010		3600	text	Nein	1	1800	Nein
 buffer_complete_charge	/264/10601/0/0/15194		3600	text	Nein	1	1800	Nein
+electrical_line_neutral	/264/10911/0/0/6671		300	text	OK	1	1051	OK
+electrical_drive_supply	/264/10911/0/0/6616		300	text	Ein	1	1041	Ein
+electrical_fuse_f12	/264/10911/0/0/6627		300	text	OK	1	1051	OK
+electrical_fuse_f14	/264/10911/0/0/6613		300	text	OK	1	1051	OK
+electrical_fuse_f15	/264/10911/0/0/6614		300	text	OK	1	1051	OK
+electrical_fuse_f16	/264/10911/0/0/6615		300	text	OK	1	1051	OK
+electrical_switch_s143	/264/10911/0/0/6531		300	text	Ein	1	1041	Ein
+electrical_switch_s142	/264/10911/0/0/6530		300	text	Ein	1	1041	Ein
+electrical_switch_s145_service	/264/10911/0/0/6533		300	text	Ein	1	1041	Ein
+electrical_switch_s149_cover	/264/10911/0/0/6681		300	text	Ein	1	1041	Ein
+electrical_switch_s145_limiter	/264/10911/0/0/6532		300	text	Ein	1	1041	Ein
+electrical_input_s701	/264/10911/0/0/6684		300	text	Aus	1	1040	Aus
+electrical_voltage_s701	/264/10911/0/0/6685	V	300	numeric	1,049	1	1.0492	1.0492
+electrical_voltage_s701_air	/264/10911/0/0/6703	V	300	numeric	7,803	1	7.80331	7.80331
+electrical_voltage_s702_air	/264/10911/0/0/6704	V	300	numeric	0,001	1	0.00146752	0.00146752
+electrical_frequency_s703	/264/10911/0/0/6689	Hz	300	numeric	85,620	1000	85620	85.62
+electrical_voltage_s703	/264/10911/0/0/6690	V	300	numeric	1,941	1	1.9412	1.9412
+electrical_input_s714	/264/10911/0/0/6691		300	text	Aus	1	1040	Aus
+electrical_input_s715	/264/10911/0/0/6611		300	text	Ein	1	1041	Ein
+electrical_input_s715_2	/264/10911/0/0/6612		300	text	Aus	1	1040	Aus
+electrical_frequency_s716	/264/10911/0/0/6576	Hz	300	numeric	29,409	1000	29409	29.409
+electrical_heat_supply	/264/10911/0/0/6624		300	text	Ein	1	1041	Ein
+electrical_output_s144	/264/10911/0/0/6534		60	text	Aus	1	1040	Aus
+electrical_direction_s144	/264/10911/0/0/6625		60	text	Ein	1	1041	Ein
+electrical_current_s144	/264/10911/0/0/6628	A	60	numeric	0,000	1	0	0
+electrical_power_s144	/264/10911/0/0/6629	W	60	numeric	0,0	1	0.044451	0.044451
+electrical_power_factor_s144	/264/10911/0/0/6630		60	numeric	1,00	1	1	1
+electrical_suction_output	/264/10911/0/0/6680		10	text	Aus	1	1040	Aus
+electrical_current_s152	/264/10911/0/0/6539	A	60	numeric	0,000	1	0	0
+electrical_power_s152	/264/10911/0/0/6669	W	60	numeric	0,0	1	0.0114542	0.0114542
+electrical_oxygen_sensor_resistance	/264/10891/0/11108/2058	Ohm	300	numeric	200	1	200	200
+electrical_oxygen_heater_voltage	/264/10891/0/11108/2069	V	60	numeric	13,108	1000	13108	13.108
+electrical_oxygen_signal	/264/10891/0/11108/2066	mV	300	numeric	8,7	10	87	8.7
+electrical_oxygen_corrected_signal	/264/10891/0/11108/2065	mV	300	numeric	8,2	10	82	8.2
+electrical_igniter_current	/264/10891/0/11041/11462	A	10	numeric	0,00	1000	0	0
+electrical_extraction_motor_current	/264/10201/0/11029/2091	A	10	numeric	0,00	1000	0	0
+electrical_extraction_motor_minimum_current	/264/10201/0/11029/2097	A	3600	numeric	0,10	1000	100	0.1
+electrical_extraction_motor_rated_current	/264/10201/0/11029/2098	A	3600	numeric	2,10	1000	2100	2.1
+electrical_extraction_motor_maximum_current	/264/10201/0/11029/2096	A	3600	numeric	3,00	1000	3000	3
+electrical_extraction_motor_heating	/264/10201/0/11029/2092	%	300	numeric	0	10	2	0.2
+electrical_voltage_s513	/264/10911/0/0/5143	V	300	numeric	0,001	1	0.000736869	0.000736869
+electrical_voltage_s514	/264/10911/0/0/5144	V	300	numeric	0,001	1	0.000702669	0.000702669
+electrical_voltage_s515	/264/10911/0/0/6674	V	300	numeric	0,001	1	0.000820816	0.000820816
+electrical_voltage_s516	/264/10911/0/0/6675	V	300	numeric	0,001	1	0.000699559	0.000699559
+electrical_input_s513	/264/10911/0/0/5141		300	text	Aus	1	1040	Aus
+electrical_input_s514	/264/10911/0/0/5142		300	text	Aus	1	1040	Aus
+electrical_input_s515	/264/10911/0/0/6672		300	text	Aus	1	1040	Aus
+electrical_input_s516	/264/10911/0/0/6673		300	text	Aus	1	1040	Aus
+electrical_output_s2	/264/10911/0/0/5119		300	text	Ein	1	1041	Ein
+electrical_output_s3	/264/10911/0/0/5121		300	text	Aus	1	1040	Aus
+electrical_output_s4	/264/10911/0/0/5123		300	text	Aus	1	1040	Aus
+electrical_output_s5	/264/10911/0/0/5125		300	text	Aus	1	1040	Aus
+electrical_output_s10	/264/10911/0/0/5129		300	text	Aus	1	1040	Aus
+electrical_output_s6_la	/264/10911/0/0/5132		300	text	Aus	1	1040	Aus
+electrical_output_s6_lz	/264/10911/0/0/5133		300	text	Aus	1	1040	Aus
+electrical_output_s8_la	/264/10911/0/0/5134		300	text	Aus	1	1040	Aus
+electrical_output_s8_lz	/264/10911/0/0/5135		300	text	Aus	1	1040	Aus
+electrical_output_s7	/264/10911/0/0/5138		300	text	Ein	1	1041	Ein
+electrical_output_s149	/264/10911/0/0/6537		300	text	Aus	1	1040	Aus
+electrical_output_s152	/264/10911/0/0/6538		300	text	Aus	1	1040	Aus
+electrical_output_s153	/264/10911/0/0/6540		300	text	Ein	1	1041	Ein
+electrical_output_s150_a	/264/10911/0/0/6543		300	text	Aus	1	1040	Aus
+electrical_output_s150_z	/264/10911/0/0/6544		300	text	Aus	1	1040	Aus
+electrical_output_s147	/264/10911/0/0/6626		300	text	Ein	1	1041	Ein
+electrical_output_s151	/264/10911/0/0/6682		300	text	Aus	1	1040	Aus
+electrical_suction_turbine	/264/10891/0/11042/0		10	text	Aus	1	1040	Aus
+electrical_ignition_monitor	/264/10891/0/0/13628		60	text	OK	1	3570	OK

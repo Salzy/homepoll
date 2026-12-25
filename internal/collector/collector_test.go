@@ -53,6 +53,32 @@ func TestRunUsesModuleSchedule(t *testing.T) {
 	})
 }
 
+func TestPollDiscardsLateGroup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 11*time.Second)
+		defer cancel()
+		group := []db.Configuration{{Module: "HEATER"}, {Module: "HEATER"}}
+		fake := &fakeDBTX{}
+		calls := 0
+		fetch := func(ctx context.Context, _ db.Configuration) ([]Reading, error) {
+			calls++
+			if calls == 2 {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			return []Reading{{Value: "1"}}, nil
+		}
+		poll(ctx, db.New(fake), group, 10*time.Second, map[string]Fetch{"HEATER": fetch})
+		if calls != 4 || fake.execCount != 1 || len(fake.lastArgs) != 8 {
+			t.Fatalf(
+				"expected only the second pair, got %d calls and %d writes",
+				calls,
+				fake.execCount,
+			)
+		}
+	})
+}
+
 func TestRow(t *testing.T) {
 	numeric := db.Configuration{ID: 1, Name: "boiler_temperature", Type: "numeric"}
 	if got := row(numeric, Reading{Value: " 22.7 "}, time.Now()); got.ValueNum.Float64 != 22.7 ||

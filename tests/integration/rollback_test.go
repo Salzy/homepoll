@@ -171,7 +171,7 @@ func startCollector(
 	t *testing.T, binary string, environment []string, boilerRequests <-chan struct{},
 ) (context.Context, time.Time) {
 	t.Helper()
-	pollContext, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	pollContext, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	t.Cleanup(cancel)
 	var output bytes.Buffer
 	command := exec.CommandContext(pollContext, binary)

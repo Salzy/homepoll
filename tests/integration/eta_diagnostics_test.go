@@ -1,16 +1,15 @@
 package integration
 
 import (
-	"encoding/csv"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"testing"
 
 	"homepoll/internal/db"
 	"homepoll/internal/eta"
+	"homepoll/internal/mock"
 )
 
 // ETA can display hours and minutes while reporting seconds.
@@ -26,20 +25,12 @@ func TestDiagnostics(t *testing.T) {
 		}
 	}
 
-	file, err := os.Open("testdata/eta_diagnostics.tsv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	reader := csv.NewReader(file)
-	reader.Comma = '\t'
-	reader.FieldsPerRecord = 9
-	records, err := reader.ReadAll()
+	records, err := mock.DiagnosticSamples()
 	if err != nil {
 		t.Fatal(err)
 	}
 	responses := make(map[string]string)
-	for _, record := range records[1:] {
+	for _, record := range records {
 		responses["/user/var"+record[1]] = fmt.Sprintf(
 			`<eta><value strValue=%q scaleFactor=%q>%s</value></eta>`,
 			record[5], record[6], record[7])
@@ -55,19 +46,27 @@ func TestDiagnostics(t *testing.T) {
 		}),
 	)
 	defer server.Close()
-	fetch := eta.Fetcher(server.URL)
-	for _, record := range records[1:] {
+	for _, record := range records {
 		t.Run("should collect "+record[0], func(t *testing.T) {
 			configuration := heater[record[0]]
+			interval := strconv.Itoa(int(configuration.PollInterval))
 			if configuration.Path != record[1] || configuration.Unit.String != record[2] ||
-				strconv.Itoa(
-					int(configuration.PollInterval),
-				) != record[3] || configuration.Type != record[4] {
+				interval != record[3] || configuration.Type != record[4] {
 				t.Fatalf("unexpected configuration: %+v", configuration)
 			}
-			readings, err := fetch(t.Context(), configuration)
-			if err != nil || len(readings) != 1 || readings[0].Value != record[8] {
-				t.Fatalf("expected %s, got %v, error %v", record[8], readings, err)
+			value, err := eta.Fetch(t.Context(), server.URL, configuration.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := value.Str
+			if configuration.Type == "numeric" {
+				if !value.NumOK {
+					t.Fatalf("missing numeric value for %s", configuration.Name)
+				}
+				got = strconv.FormatFloat(value.Num, 'f', -1, 64)
+			}
+			if got != record[8] {
+				t.Fatalf("expected %s, got %s", record[8], got)
 			}
 		})
 	}

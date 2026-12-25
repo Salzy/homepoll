@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"homepoll/internal/db"
 )
@@ -182,4 +184,20 @@ func TestCancelledPoll(t *testing.T) {
 	if _, err := fetch(ctx, db.Configuration{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation while waiting for a request slot, got %v", err)
 	}
+}
+
+func TestSharedRequestSlots(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// A malformed URL exercises the limiter without opening a socket.
+		fetch := Fetcher("://")
+		start := time.Now()
+		for _, interval := range []int32{10, 60} {
+			if _, err := fetch(t.Context(), db.Configuration{PollInterval: interval}); err == nil {
+				t.Fatal("expected invalid URL")
+			}
+		}
+		if elapsed := time.Since(start); elapsed != 200*time.Millisecond {
+			t.Fatalf("two requests took %s, expected two shared slots", elapsed)
+		}
+	})
 }

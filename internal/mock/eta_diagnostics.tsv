@@ -142,3 +142,14 @@ electrical_output_s147	/264/10911/0/0/6626		300	text	Ein	1	1041	Ein
 electrical_output_s151	/264/10911/0/0/6682		300	text	Aus	1	1040	Aus
 electrical_suction_turbine	/264/10891/0/11042/0		10	text	Aus	1	1040	Aus
 electrical_ignition_monitor	/264/10891/0/0/13628		60	text	OK	1	3570	OK
+heating_circuit_mode	/264/10101/0/0/12090		60	text	Ein [Heizen]	1	2201	Ein [Heizen]
+heating_circuit_pump	/264/10101/0/0/13922		60	text	Ein	1	1041	Ein
+hot_water_mode	/79/10531/0/0/12195		60	text	Bereit	1	2420	Bereit
+heating_curve_at_plus_10	/264/10101/0/0/12103	C	900	numeric	40	10	400	40
+heating_curve_at_minus_10	/264/10101/0/0/12104	C	900	numeric	58	10	580	58
+heating_curve_slider	/264/10101/0/0/12240	%	900	numeric	-30	10	-300	-30
+flow_setback	/264/10101/0/0/12107	K	900	numeric	10	10	100	10
+setback_limit	/264/10101/0/0/12097	C	900	numeric	10	10	100	10
+heating_limit	/264/10101/0/0/12096	C	900	numeric	15	10	150	15
+buffer_top_target	/264/10601/0/0/13194	C	300	numeric	61	10	610	61
+hot_water_target	/79/10531/0/0/12293	C	900	numeric	50	10	500	50

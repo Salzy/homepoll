@@ -565,6 +565,209 @@
           "rawSql": "WITH heat_meter AS (\n  SELECT id, poll_interval * interval '1 second' * 1.5 AS maximum_interval\n  FROM configuration\n  WHERE module = 'HEATER' AND name = 'heat_energy'\n), samples AS (\n  SELECT m.recorded_at,\n         m.value_num - lag(m.value_num) OVER readings AS energy,\n         m.recorded_at - lag(m.recorded_at) OVER readings AS elapsed,\n         heat_meter.maximum_interval\n  FROM metric m JOIN heat_meter ON heat_meter.id = m.configuration_id\n  WHERE m.recorded_at >= $__timeFrom()::timestamptz - heat_meter.maximum_interval\n    AND m.recorded_at <= $__timeTo()::timestamptz\n    AND m.value_num IS NOT NULL\n  WINDOW readings AS (ORDER BY m.recorded_at)\n)\nSELECT recorded_at AS time,\n       CASE WHEN energy >= 0 AND elapsed > interval '0 seconds' AND elapsed <= maximum_interval\n            THEN energy * 3600 / extract(epoch FROM elapsed)\n       END AS \"Heat output\"\nFROM samples\nWHERE $__timeFilter(recorded_at)\nORDER BY recorded_at"
         }
       ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Boiler water pressure and pump output",
+      "description": "Individual readings preserve short pressure dips during startup. The right axis shows boiler pump output, not radiator circuit pump activity.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 53
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurebar",
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "axisPlacement": "left",
+            "spanNulls": 90000
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pump output"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"Water pressure\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name = 'boiler_pressure'\n  AND $__timeFilter(m.recorded_at)\nORDER BY m.recorded_at"
+        },
+        {
+          "refId": "B",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"Pump output\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name = 'boiler_pump_output'\n  AND $__timeFilter(m.recorded_at)\nORDER BY m.recorded_at"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "min",
+            "max",
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "ETA diagnostics at the end of the selected period",
+      "description": "Last available value at or before the range end. Stale means more than two polling intervals old. Missing means no earlier sample is available.",
+      "gridPos": {
+        "h": 13,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reading"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 310
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 148
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unit"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 106
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recorded"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 188
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT c.name AS \"Reading\", coalesce(latest.value_text, latest.value_num::text) AS \"Value\",\n       c.unit AS \"Unit\",\n       CASE WHEN latest.recorded_at IS NULL THEN 'Missing'\n            WHEN latest.recorded_at < $__timeTo()::timestamptz - c.poll_interval * interval '2 seconds' THEN 'Stale'\n            ELSE 'Current' END AS \"Status\",\n       latest.recorded_at AS \"Recorded\", c.description AS \"Description\"\nFROM configuration c\nLEFT JOIN LATERAL (\n  SELECT recorded_at, value_num, value_text\n  FROM metric\n  WHERE configuration_id = c.id AND recorded_at <= $__timeTo()::timestamptz\n  ORDER BY recorded_at DESC LIMIT 1\n) latest ON true\nWHERE c.module = 'HEATER'\nORDER BY c.name"
+        }
+      ]
     }
   ]
 }

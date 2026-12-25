@@ -37,7 +37,11 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 - Find paths for your installation at `http://<ETA_HOST>:8080/user/menu`.
 - Numeric metrics store element body / `scaleFactor`; text metrics store `strValue`.
-- `xxx` (value unavailable) is skipped and leaves a gap.
+- Unavailable displays (`xxx` or `---`) leave gaps even if the body contains an old value.
+- Polling groups share ten request slots per second. Samples in one group share the poll start time, so allow several seconds of skew when comparing pump and pressure changes.
+- Use `heat_meter_flow` with the heat meter supply and return temperatures for hydraulic diagnostics. The radiator circuit has a separate flow temperature. Use changes in `hot_water_volume` to capture draws between instantaneous flow samples.
+- Buffer consumer numbers follow the installation menu. Check the assignments on the controller before attributing requests to individual circuits.
+- The heater dashboard includes a filterable snapshot at the selected end time. It flags readings older than two polling intervals and keeps missing readings visible.
 - Values keep the heater's unit (`full_load_hours` is seconds; the dashboard converts).
 
 **POWER**
@@ -57,9 +61,107 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | `boiler_mode` (text)                                | HEATER | -    | 60           |
 | `boiler_temperature`                                | HEATER | C    | 60           |
 | `flow_temperature`                                  | HEATER | C    | 60           |
+| `heating_circuit_mode` (text)                       | HEATER | -    | 60           |
+| `heating_circuit_pump` (text)                       | HEATER | -    | 60           |
+| `heating_curve_temperature`                         | HEATER | C    | 60           |
+| `filtered_outside_temperature`                      | HEATER | C    | 300          |
+| `heating_curve_at_plus_10`                          | HEATER | C    | 900          |
+| `heating_curve_at_minus_10`                         | HEATER | C    | 900          |
+| `heating_curve_slider`                              | HEATER | %    | 900          |
+| `flow_setback`                                      | HEATER | K    | 900          |
+| `heating_limit`                                     | HEATER | C    | 900          |
+| `setback_limit`                                     | HEATER | C    | 900          |
+| `buffer_top_temperature`                            | HEATER | C    | 300          |
+| `buffer_upper_middle_temperature`                   | HEATER | C    | 300          |
+| `buffer_lower_middle_temperature`                   | HEATER | C    | 300          |
+| `buffer_bottom_temperature`                         | HEATER | C    | 300          |
+| `buffer_top_target`                                 | HEATER | C    | 300          |
+| `boiler_return_temperature`                         | HEATER | C    | 300          |
+| `flue_gas_chamber_temperature`                      | HEATER | C    | 300          |
+| `hot_water_volume`                                  | HEATER | m³   | 300          |
+| `hot_water_temperature`                             | HEATER | C    | 60           |
+| `hot_water_target`                                  | HEATER | C    | 900          |
+| `hot_water_mode` (text)                             | HEATER | -    | 60           |
 | `boiler_pressure`                                   | HEATER | bar  | 60           |
+| `boiler_pump_output`                                | HEATER | %    | 60           |
 | `requested_power` (0 while idle)                    | HEATER | kW   | 60           |
 | `exhaust_fan`                                       | HEATER | rpm  | 60           |
+| `boiler_pump_mode` (text)                           | HEATER | -    | 60           |
+| `heat_meter_flow`                                   | HEATER | m³/h | 60           |
+| `heat_meter_supply_temperature`                     | HEATER | C    | 60           |
+| `heat_meter_return_temperature`                     | HEATER | C    | 60           |
+| `boiler_return_target`                              | HEATER | C    | 300          |
+| `boiler_temperature_target`                         | HEATER | C    | 60           |
+| `requested_temperature`                             | HEATER | C    | 60           |
+| `boiler_power_target`                               | HEATER | kW   | 60           |
+| `firing_rate`                                       | HEATER | %    | 60           |
+| `pellet_feed_output`                                | HEATER | %    | 60           |
+| `combustion_differential_pressure`                  | HEATER | Pa   | 60           |
+| `residual_oxygen`                                   | HEATER | %    | 60           |
+| `residual_oxygen_target`                            | HEATER | %    | 60           |
+| `igniter_state` (text)                              | HEATER | -    | 60           |
+| `grate_state` (text)                                | HEATER | -    | 300          |
+| `ash_removal_mode` (text)                           | HEATER | -    | 300          |
+| `last_ignition_duration`                            | HEATER | s    | 900          |
+| `igniter_runtime`                                   | HEATER | s    | 900          |
+| `stoker_runtime`                                    | HEATER | s    | 900          |
+| `ash_removal_runtime`                               | HEATER | s    | 900          |
+| `exchanger_cleaning_runtime`                        | HEATER | s    | 900          |
+| `suction_turbine_runtime`                           | HEATER | s    | 900          |
+| `full_load_since_cleaning`                          | HEATER | s    | 900          |
+| `full_load_since_service`                           | HEATER | s    | 900          |
+| `temperature_limiter_trips`                         | HEATER | -    | 900          |
+| `safety_pump_starts`                                | HEATER | -    | 900          |
+| `safety_pump_runtime`                               | HEATER | s    | 900          |
+| `low_return_events`                                 | HEATER | -    | 900          |
+| `pellet_hopper_level`                               | HEATER | kg   | 300          |
+| `pellets_since_ash_removal`                         | HEATER | kg   | 900          |
+| `pellets_since_ash_box_emptied`                     | HEATER | kg   | 900          |
+| `pellet_stock`                                      | HEATER | kg   | 900          |
+| `pellet_extraction_mode` (text)                     | HEATER | -    | 300          |
+| `extraction_screw_runtime`                          | HEATER | s    | 900          |
+| `boiler_electrical_energy`                          | HEATER | kWh  | 900          |
+| `heating_system_electrical_energy`                  | HEATER | kWh  | 900          |
+| `boiler_electrical_power`                           | HEATER | W    | 60           |
+| `hydraulic_electrical_power`                        | HEATER | W    | 60           |
+| `mains_voltage`                                     | HEATER | V    | 300          |
+| `hot_water_flow`                                    | HEATER | l/min | 60           |
+| `hot_water_primary_supply`                          | HEATER | C    | 60           |
+| `hot_water_primary_return`                          | HEATER | C    | 60           |
+| `hot_water_buffer_pump_output`                      | HEATER | %    | 60           |
+| `hot_water_mixing_pump_output`                      | HEATER | %    | 60           |
+| `hot_water_buffer_pump_runtime`                     | HEATER | s    | 900          |
+| `hot_water_mixing_pump_runtime`                     | HEATER | s    | 900          |
+| `hot_water_venting_cycles`                          | HEATER | -    | 900          |
+| `heating_circuit_load`                              | HEATER | W    | 300          |
+| `heating_circuit_operation` (text)                  | HEATER | -    | 300          |
+| `buffer_mode` (text)                                | HEATER | -    | 60           |
+| `buffer_consumer_1_demand` (text)                   | HEATER | -    | 60           |
+| `buffer_consumer_1_target`                          | HEATER | C    | 60           |
+| `buffer_consumer_2_demand` (text)                   | HEATER | -    | 60           |
+| `buffer_consumer_2_target`                          | HEATER | C    | 60           |
+| `boiler_pressure_minimum`                           | HEATER | bar  | 3600         |
+| `boiler_pressure_refill`                            | HEATER | bar  | 3600         |
+| `boiler_pressure_maximum`                           | HEATER | bar  | 3600         |
+| `boiler_minimum_flow`                               | HEATER | m³/h | 3600         |
+| `boiler_minimum_runtime`                            | HEATER | s    | 3600         |
+| `boiler_minimum_power`                              | HEATER | kW   | 3600         |
+| `boiler_maximum_power`                              | HEATER | kW   | 3600         |
+| `pellet_consumption_correction`                     | HEATER | %    | 3600         |
+| `ash_box_emptying_threshold`                        | HEATER | kg   | 3600         |
+| `pellet_stock_warning`                              | HEATER | kg   | 3600         |
+| `low_heating_curve_mode` (text)                     | HEATER | -    | 3600         |
+| `heating_curve_cutoff`                              | HEATER | C    | 3600         |
+| `flow_temperature_maximum`                          | HEATER | C    | 3600         |
+| `hot_water_priority` (text)                         | HEATER | -    | 3600         |
+| `buffer_volume`                                     | HEATER | l    | 3600         |
+| `buffer_effective_volume`                           | HEATER | l    | 3600         |
+| `buffer_charge_duration_target`                     | HEATER | s    | 3600         |
+| `buffer_minimum_temperature`                        | HEATER | C    | 3600         |
+| `buffer_stop_temperature`                           | HEATER | C    | 3600         |
+| `buffer_top_hysteresis`                             | HEATER | K    | 3600         |
+| `buffer_extra_charge_schedule` (text)               | HEATER | -    | 3600         |
+| `buffer_complete_charge` (text)                     | HEATER | -    | 3600         |
 | `electricity_consumption`                           | POWER  | kWh  | 86400        |
 
 ## Configuration (`.env`)
@@ -78,7 +180,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 ## Grafana
 
-Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, cost) and **Power** (daily and 15-minute consumption, cost). Yesterday's power totals show the number of received and expected intervals and identify missing or partial data. The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days. Heat output is the average power between energy readings, with gaps for counter resets and intervals over 22.5 minutes at the default polling rate.
+Dashboards as code in `grafana/`: **Heater** (pellets, runtime, ignitions, mode, power, temperatures, boiler water pressure and pump output, cost) and **Power** (daily and 15-minute consumption, cost). Yesterday's power totals show the number of received and expected intervals and identify missing or partial data. The heater cost table shows the average measured outside temperature for each day, or each month for ranges longer than 62 days. Heat output is the average power between energy readings, with gaps for counter resets and intervals over 22.5 minutes at the default polling rate.
 
 ## MCP server
 

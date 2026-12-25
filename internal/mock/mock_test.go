@@ -33,7 +33,12 @@ func TestGaugeInRange(t *testing.T) {
 		minimum, maximum float64
 	}{
 		{"boiler_temperature", 60, 80},
+		{"boiler_pump_output", 0, 100},
 		{"flow_temperature", 25, 55},
+		{"buffer_top_temperature", 60, 75},
+		{"buffer_bottom_temperature", 25, 40},
+		{"heating_curve_slider", -100, 0},
+		{"filtered_outside_temperature", -5, 25},
 	} {
 		t.Run("should generate plausible "+measurement.name+" values", func(t *testing.T) {
 			generator := New()

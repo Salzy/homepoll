@@ -126,6 +126,11 @@ func TestListConfigurations(t *testing.T) {
 			c.Description.String,
 		)
 	}
+	for _, name := range []string{"boiler_pressure", "boiler_pump_output"} {
+		if byName[name].PollInterval != 60 {
+			t.Errorf("%s should be sampled every minute", name)
+		}
+	}
 	if flow := byName["flow_temperature"]; flow.Unit.String != "C" || flow.PollInterval != 60 {
 		t.Errorf("flow_temperature = {unit:%q interval:%d}, want C and 60 s",
 			flow.Unit.String, flow.PollInterval)
@@ -136,6 +141,27 @@ func TestListConfigurations(t *testing.T) {
 	}{
 		{"boiler_temperature", "HEATER", "numeric", "/264/10891/0/0/12161"},
 		{"flow_temperature", "HEATER", "numeric", "/264/10101/0/0/12241"},
+		{"heating_circuit_mode", "HEATER", "text", "/264/10101/0/0/12090"},
+		{"heating_circuit_pump", "HEATER", "text", "/264/10101/0/0/13922"},
+		{"heating_curve_temperature", "HEATER", "numeric", "/264/10101/0/0/12111"},
+		{"filtered_outside_temperature", "HEATER", "numeric", "/264/10101/12095/0/1073"},
+		{"heating_curve_at_plus_10", "HEATER", "numeric", "/264/10101/0/0/12103"},
+		{"heating_curve_at_minus_10", "HEATER", "numeric", "/264/10101/0/0/12104"},
+		{"heating_curve_slider", "HEATER", "numeric", "/264/10101/0/0/12240"},
+		{"flow_setback", "HEATER", "numeric", "/264/10101/0/0/12107"},
+		{"heating_limit", "HEATER", "numeric", "/264/10101/0/0/12096"},
+		{"setback_limit", "HEATER", "numeric", "/264/10101/0/0/12097"},
+		{"buffer_top_temperature", "HEATER", "numeric", "/264/10601/0/11327/0"},
+		{"buffer_upper_middle_temperature", "HEATER", "numeric", "/264/10601/0/11328/0"},
+		{"buffer_lower_middle_temperature", "HEATER", "numeric", "/264/10601/0/11329/0"},
+		{"buffer_bottom_temperature", "HEATER", "numeric", "/264/10601/0/11330/0"},
+		{"buffer_top_target", "HEATER", "numeric", "/264/10601/0/0/13194"},
+		{"boiler_return_temperature", "HEATER", "numeric", "/264/10891/0/0/12220"},
+		{"flue_gas_chamber_temperature", "HEATER", "numeric", "/264/10891/0/0/14741"},
+		{"hot_water_volume", "HEATER", "numeric", "/79/10531/0/0/2274"},
+		{"hot_water_temperature", "HEATER", "numeric", "/79/10531/0/0/12291"},
+		{"hot_water_target", "HEATER", "numeric", "/79/10531/0/0/12293"},
+		{"hot_water_mode", "HEATER", "text", "/79/10531/0/0/12195"},
 		{"boiler_mode", "HEATER", "text", "/264/10891/0/0/12000"},
 		{"heat_energy", "HEATER", "numeric", "/264/10891/14877/0/2273"},
 		{"requested_power", "HEATER", "numeric", "/264/10891/0/0/12077"},

@@ -13,9 +13,7 @@ import (
 	"homepoll/internal/eta"
 )
 
-// Replay the display and raw values captured from the installation. Several
-// counters display hours and minutes but store seconds, and a displayed zero
-// can be an inactive switch or a valid numeric reading.
+// ETA can display hours and minutes while reporting seconds.
 func TestDiagnostics(t *testing.T) {
 	configurations, err := db.New(openTestDB(t)).ListConfigurations(t.Context())
 	if err != nil {

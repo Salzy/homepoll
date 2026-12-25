@@ -38,11 +38,9 @@ type etaResponse struct {
 
 var client = &http.Client{Timeout: 10 * time.Second}
 
-// Fetcher returns a collector.Fetch for the heater at baseURL, yielding one
-// current reading. All polling intervals share a request budget per boiler.
-// Unavailable readings leave gaps.
+// Fetcher returns a heater poller that skips unavailable readings.
 func Fetcher(baseURL string) collector.Fetch {
-	// Spread bursts when minute, five-minute, quarter-hour and hourly polls coincide.
+	// Share the rate limit across polling intervals to avoid bursts.
 	requestSlots := time.Tick(100 * time.Millisecond)
 	return func(ctx context.Context, cfg db.Configuration) ([]collector.Reading, error) {
 		select {
@@ -98,8 +96,7 @@ func unavailable(display string) bool {
 	return display == "xxx" || display == "---"
 }
 
-// decode scales the body by scaleFactor (default 1). Unavailable display
-// markers take precedence over a stale numeric body.
+// An unavailable display can still have a stale numeric body.
 func decode(v etaValue) Value {
 	out := Value{Str: strings.TrimSpace(v.StrValue)}
 	if unavailable(out.Str) {

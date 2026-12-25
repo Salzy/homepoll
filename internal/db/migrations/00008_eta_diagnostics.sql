@@ -1,6 +1,4 @@
 -- +goose Up
--- These are read-only samples of values exposed by this installation.
--- The heat meter supply and return probes measure the same hydraulic loop.
 INSERT INTO configuration (module, name, description, unit, path, type, poll_interval)
 VALUES
   ('HEATER', 'boiler_pump_mode', 'Boiler pump operating state.', NULL, '/264/10891/0/0/13219', 'text', 60),

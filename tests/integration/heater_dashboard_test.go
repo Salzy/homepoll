@@ -240,3 +240,106 @@ WHERE configuration.module = 'HEATER' AND configuration.name = 'heat_energy'`, s
 		t.Fatalf("read heat output: %v", operationError)
 	}
 }
+
+func TestBoilerPressureAndPumpOutput(t *testing.T) {
+	transaction := beginTx(context.Background(), t, openTestDB(t))
+	start := time.Date(2099, 12, 25, 10, 28, 0, 0, time.UTC)
+	_, err := transaction.ExecContext(t.Context(), `
+INSERT INTO metric (configuration_id, recorded_at, value_num)
+SELECT configuration.id, $1::timestamptz + minutes * interval '1 minute',
+       CASE configuration.name WHEN 'boiler_pressure' THEN pressure ELSE output END
+FROM (VALUES (-1, 2, 0), (0, 1.53, 0), (1, 1.46, 21.6), (2, 1.58, 25), (3, 2, 30))
+     AS samples(minutes, pressure, output)
+CROSS JOIN configuration
+WHERE configuration.module = 'HEATER'
+  AND configuration.name IN ('boiler_pressure', 'boiler_pump_output')`, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for reference, expected := range map[string][]float64{
+		"A": {1.53, 1.46, 1.58},
+		"B": {0, 21.6, 25},
+	} {
+		t.Run("should preserve minute readings for series "+reference, func(t *testing.T) {
+			query := strings.ReplaceAll(dashboardPanelQuery(t, "heater", 13, reference),
+				"$__timeFilter(m.recorded_at)", "m.recorded_at BETWEEN $1 AND $2")
+			rows, err := transaction.QueryContext(
+				t.Context(),
+				query,
+				start,
+				start.Add(2*time.Minute),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			for index, want := range expected {
+				var recordedAt time.Time
+				var value float64
+				if !rows.Next() {
+					t.Fatalf("missing sample for %s: %v", reference, rows.Err())
+				}
+				if err := rows.Scan(&recordedAt, &value); err != nil {
+					t.Fatal(err)
+				}
+				if !recordedAt.Equal(start.Add(time.Duration(index)*time.Minute)) || value != want {
+					t.Errorf("unexpected sample for %s at %v: %v", reference, recordedAt, value)
+				}
+			}
+			if rows.Next() || rows.Err() != nil {
+				t.Fatalf("unexpected end of series %s: %v", reference, rows.Err())
+			}
+		})
+	}
+}
+
+func TestDiagnosticSnapshot(t *testing.T) {
+	transaction := beginTx(context.Background(), t, openTestDB(t))
+	end := time.Date(2099, 12, 27, 11, 0, 0, 0, time.UTC)
+	_, err := transaction.ExecContext(t.Context(), `
+INSERT INTO metric (configuration_id, recorded_at, value_num, value_text)
+SELECT configuration.id, $1::timestamptz + minutes * interval '1 minute', reading, state
+FROM (VALUES ('boiler_pressure', -1, 1.46, NULL),
+             ('boiler_pressure', 1, 1.91, NULL),
+             ('boiler_pump_mode', -3, NULL, 'Regeln'),
+             ('boiler_pressure_refill', -45, 1.2, NULL))
+     AS samples(name, minutes, reading, state)
+JOIN configuration ON configuration.name = samples.name AND configuration.module = 'HEATER'`, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := strings.ReplaceAll(dashboardPanelQuery(t, "heater", 14, "A"), "$__timeTo()", "$1")
+	rows, err := transaction.QueryContext(t.Context(), query, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	expected := map[string]string{
+		"boiler_pressure":        "1.46 Current",
+		"boiler_pump_mode":       "Regeln Stale",
+		"boiler_pressure_refill": "1.2 Current",
+	}
+	for rows.Next() {
+		var name, status string
+		var value, unit, description sql.NullString
+		var recorded sql.NullTime
+		if err := rows.Scan(&name, &value, &unit, &status, &recorded, &description); err != nil {
+			t.Fatal(err)
+		}
+		if name == "electricity_consumption" {
+			t.Fatal("snapshot includes a non-heater measurement")
+		}
+		if want, found := expected[name]; found {
+			if got := value.String + " " + status; got != want {
+				t.Errorf("%s = %q, want %q", name, got, want)
+			}
+			delete(expected, name)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(expected) != 0 {
+		t.Fatalf("snapshot missing readings: %v", expected)
+	}
+}

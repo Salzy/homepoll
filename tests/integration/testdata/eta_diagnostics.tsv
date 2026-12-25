@@ -1,0 +1,77 @@
+name	path	unit	interval	type	display	scale	body	expected
+boiler_pump_mode	/264/10891/0/0/13219		60	text	Regeln	1	6721	Regeln
+heat_meter_flow	/264/10891/14877/0/2272	m³/h	60	numeric	0,44	1000	441	0.441
+heat_meter_supply_temperature	/264/10891/14877/0/2271	C	60	numeric	70,2	10	702	70.2
+heat_meter_return_temperature	/264/10891/14877/0/11160	C	60	numeric	60,0	10	600	60
+boiler_return_target	/264/10891/0/0/12221	C	300	numeric	60	1	60	60
+boiler_temperature_target	/264/10891/0/0/13953	C	60	numeric	70	1	70	70
+requested_temperature	/264/10891/0/0/12006	C	60	numeric	66	10	660	66
+boiler_power_target	/264/10891/0/0/13957	kW	60	numeric	5,4	1	5.4	5.4
+firing_rate	/264/10891/0/0/13321	%	60	numeric	35	1	35.0032	35.0032
+pellet_feed_output	/264/10891/0/0/12007	%	60	numeric	20	10	201	20.1
+combustion_differential_pressure	/264/10891/0/0/12166	Pa	60	numeric	37,6	10	376	37.6
+residual_oxygen	/264/10891/0/0/12164	%	60	numeric	7,2	100	715	7.15
+residual_oxygen_target	/264/10891/12004/0/1055	%	60	numeric	8,0	100	800	8
+igniter_state	/264/10891/0/0/12163		60	text	Aus	1	1040	Aus
+grate_state	/264/10891/0/0/14023		300	text	Geschlossen	1	1131	Geschlossen
+ash_removal_mode	/264/10891/0/0/12050		300	text	Bereit	1	6880	Bereit
+last_ignition_duration	/264/10891/0/0/13346	s	900	numeric	4m  2s	10	2420	242
+igniter_runtime	/264/10891/0/0/12156	s	900	numeric	15h 17m	1	55027	55027
+stoker_runtime	/264/10891/0/0/12154	s	900	numeric	258h 17m	1	929826	929826
+ash_removal_runtime	/264/10891/0/0/12155	s	900	numeric	18h 40m	1	67219	67219
+exchanger_cleaning_runtime	/264/10891/0/0/12202	s	900	numeric	6h 55m	1	24934	24934
+suction_turbine_runtime	/264/10891/0/0/12157	s	900	numeric	6h 43m	1	24225	24225
+full_load_since_cleaning	/264/10891/0/0/15059	s	900	numeric	524h 4m	1	1.88669e+06	1886690
+full_load_since_service	/264/10891/0/0/12404	s	900	numeric	524h 4m	1	1.88669e+06	1886690
+temperature_limiter_trips	/264/10891/0/0/12081		900	numeric	0	1	0	0
+safety_pump_starts	/264/10891/0/0/13642		900	numeric	0	1	0	0
+safety_pump_runtime	/264/10891/0/0/13643	s	900	numeric	0h 0m	1	0	0
+low_return_events	/264/10891/0/0/12222		900	numeric	0	1	0	0
+pellet_hopper_level	/264/10891/0/0/12011	kg	300	numeric	22	10	216	21.6
+pellets_since_ash_removal	/264/10891/0/0/12012	kg	900	numeric	11	10	107	10.7
+pellets_since_ash_box_emptied	/264/10891/0/0/12013	kg	900	numeric	227	10	2268	226.8
+pellet_stock	/264/10201/0/0/12015	kg	900	numeric	2759	10	27593	2759.3
+pellet_extraction_mode	/264/10201/0/0/12423		300	text	Aus	1	2060	Aus
+extraction_screw_runtime	/264/10201/0/0/12236	s	900	numeric	3h 4m	1	11059	11059
+boiler_electrical_energy	/264/10891/0/0/14943	kWh	900	numeric	85,44	1	85.4414	85.4414
+heating_system_electrical_energy	/264/10891/0/0/14945	kWh	900	numeric	18,70	1	18.702	18.702
+boiler_electrical_power	/264/10911/0/0/6670	W	60	numeric	23,2	1	23.1674	23.1674
+hydraulic_electrical_power	/264/10911/0/0/6702	W	60	numeric	7,8	1	7.83015	7.83015
+mains_voltage	/264/10911/0/0/11411	V	300	numeric	237,8	1	237.793	237.793
+hot_water_flow	/79/10531/12785/0/1073	l/min	60	numeric	0,00	1000	0	0
+hot_water_primary_supply	/79/10531/0/0/12690	C	60	numeric	30	10	300	30
+hot_water_primary_return	/79/10531/0/0/12292	C	60	numeric	24	10	239	23.9
+hot_water_buffer_pump_output	/79/10531/0/0/12575	%	60	numeric	0	10	0	0
+hot_water_mixing_pump_output	/79/10531/0/0/12851	%	60	numeric	0	10	0	0
+hot_water_buffer_pump_runtime	/79/10531/0/0/14408	s	900	numeric	81h 49m	1	294554	294554
+hot_water_mixing_pump_runtime	/79/10531/0/0/14409	s	900	numeric	82h 34m	1	297272	297272
+hot_water_venting_cycles	/79/10531/0/0/13019		900	numeric	0	1	0	0
+heating_circuit_load	/264/10101/0/0/13100	W	300	numeric	2423	1	2423	2423
+heating_circuit_operation	/264/10101/0/0/12092		300	text	Heizen	1	2301	Heizen
+buffer_mode	/264/10601/0/0/12208		60	text	Laden	1	2443	Laden
+buffer_consumer_1_demand	/264/10601/0/0/13221		60	text	Ja	1	1801	Ja
+buffer_consumer_1_target	/264/10601/0/0/13222	C	60	numeric	55	10	550	55
+buffer_consumer_2_demand	/264/10601/0/0/13202		60	text	Ja	1	1801	Ja
+buffer_consumer_2_target	/264/10601/0/0/13203	C	60	numeric	43	10	430	43
+boiler_pressure_minimum	/264/10891/0/0/12170	bar	3600	numeric	0,80	100	80	0.8
+boiler_pressure_refill	/264/10891/0/0/12172	bar	3600	numeric	1,20	100	120	1.2
+boiler_pressure_maximum	/264/10891/0/0/12171	bar	3600	numeric	2,80	100	280	2.8
+boiler_minimum_flow	/264/10891/0/0/14005	m³/h	3600	numeric	0,32	1	0.32	0.32
+boiler_minimum_runtime	/264/10891/0/0/12226	s	3600	numeric	30m  0s	10	18000	1800
+boiler_minimum_power	/264/10891/0/0/12027	kW	3600	numeric	2,7	10	27	2.7
+boiler_maximum_power	/264/10891/0/0/12026	kW	3600	numeric	9,0	10	90	9
+pellet_consumption_correction	/264/10891/0/0/14937	%	3600	numeric	100	10	1000	100
+ash_box_emptying_threshold	/264/10891/0/0/12120	kg	3600	numeric	1300	10	13000	1300
+pellet_stock_warning	/264/10201/0/0/12042	kg	3600	numeric	1000	10	10000	1000
+low_heating_curve_mode	/264/10101/0/0/14052		3600	text	Abschalten	1	6080	Abschalten
+heating_curve_cutoff	/264/10101/0/0/12168	C	3600	numeric	30	10	300	30
+flow_temperature_maximum	/264/10101/0/0/12108	C	3600	numeric	65	10	650	65
+hot_water_priority	/264/10101/0/0/12178		3600	text	Nein	1	1800	Nein
+buffer_volume	/264/10601/0/0/13520	l	3600	numeric	1000	1	1000	1000
+buffer_effective_volume	/264/10601/0/0/12499	l	3600	numeric	770	1	770	770
+buffer_charge_duration_target	/264/10601/0/0/12519	s	3600	numeric	2h 0m	1	7200	7200
+buffer_minimum_temperature	/264/10601/0/0/13195	C	3600	numeric	10	10	100	10
+buffer_stop_temperature	/264/10601/0/0/13225	C	3600	numeric	10	10	100	10
+buffer_top_hysteresis	/264/10601/0/0/12325	K	3600	numeric	6	10	60	6
+buffer_extra_charge_schedule	/264/10601/0/0/13010		3600	text	Nein	1	1800	Nein
+buffer_complete_charge	/264/10601/0/0/15194		3600	text	Nein	1	1800	Nein

@@ -74,7 +74,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "WITH paired AS (SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at) SELECT \"Boiler\" + \"Hydraulics\" FROM paired WHERE time >= $__timeTo()::timestamptz - interval '30 seconds' ORDER BY time DESC LIMIT 1"
+          "rawSql": "SELECT boiler + hydraulics FROM eta_electrical_power WHERE recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz AND recorded_at >= $__timeTo()::timestamptz - interval '30 seconds' ORDER BY recorded_at DESC LIMIT 1"
         }
       ]
     },
@@ -128,7 +128,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "WITH paired AS (SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at) SELECT max(\"Boiler\" + \"Hydraulics\") FROM paired"
+          "rawSql": "SELECT max(boiler + hydraulics) FROM eta_electrical_power WHERE recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz"
         }
       ]
     },
@@ -290,7 +290,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'boiler_electrical_power') AS \"Boiler\",\n       max(m.value_num) FILTER (WHERE c.name = 'hydraulic_electrical_power') AS \"Hydraulics\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('boiler_electrical_power', 'hydraulic_electrical_power')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+          "rawSql": "SELECT recorded_at AS time, boiler AS \"Boiler\", hydraulics AS \"Hydraulics\" FROM eta_electrical_power WHERE recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz ORDER BY recorded_at"
         }
       ]
     },
@@ -344,7 +344,7 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "rawSql": "SELECT m.recorded_at AS time,\n       max(m.value_num) FILTER (WHERE c.name = 'mains_voltage') AS \"Supply\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name IN ('mains_voltage')\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nGROUP BY m.recorded_at ORDER BY m.recorded_at"
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS \"Supply\"\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'HEATER' AND c.name = 'mains_voltage'\n  AND m.recorded_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz\nORDER BY m.recorded_at"
         }
       ]
     },

@@ -8,7 +8,10 @@ import (
 )
 
 func TestCounterMonotonic(t *testing.T) {
-	m := New()
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := db.Configuration{Name: "total_consumption", Type: "numeric"}
 	prev := -1.0
 	for i := 0; i < 50; i++ {
@@ -41,7 +44,10 @@ func TestGaugeInRange(t *testing.T) {
 		{"filtered_outside_temperature", -5, 25},
 	} {
 		t.Run("should generate plausible "+measurement.name+" values", func(t *testing.T) {
-			generator := New()
+			generator, err := New()
+			if err != nil {
+				t.Fatal(err)
+			}
 			configuration := db.Configuration{Name: measurement.name, Type: "numeric"}
 			for range 50 {
 				value, err := generator.Value(configuration)
@@ -57,5 +63,25 @@ func TestGaugeInRange(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDiagnosticExamples(t *testing.T) {
+	generator, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, expected := range map[string]string{
+		"electrical_suction_turbine": "Aus",
+		"heating_curve_slider":       "-30",
+		"boiler_minimum_runtime":     "1800",
+	} {
+		configuration := db.Configuration{Name: name}
+		if name == "boiler_minimum_runtime" {
+			configuration.Unit.String = "s"
+		}
+		if got, err := generator.Value(configuration); err != nil || got != expected {
+			t.Errorf("%s = %q, want %q, error %v", name, got, expected, err)
+		}
 	}
 }

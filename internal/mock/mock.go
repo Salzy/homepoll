@@ -4,8 +4,11 @@ package mock
 
 import (
 	"context"
+	_ "embed"
+	"encoding/csv"
 	"math/rand"
 	"strconv"
+	"strings"
 	"sync"
 
 	"homepoll/internal/collector"
@@ -16,11 +19,34 @@ import (
 type Mock struct {
 	mu       sync.Mutex
 	counters map[string]float64
+	examples map[string]string
 }
 
-// New creates a Mock with zeroed counter state.
-func New() *Mock {
-	return &Mock{counters: map[string]float64{}}
+//go:embed eta_diagnostics.tsv
+var diagnosticData string
+
+// DiagnosticSamples returns the recorded ETA responses shared by dry runs and integration tests.
+func DiagnosticSamples() ([][]string, error) {
+	reader := csv.NewReader(strings.NewReader(diagnosticData))
+	reader.Comma = '\t'
+	reader.FieldsPerRecord = 9
+	if _, err := reader.Read(); err != nil {
+		return nil, err
+	}
+	return reader.ReadAll()
+}
+
+// New loads the embedded examples and starts counters at zero.
+func New() (*Mock, error) {
+	records, err := DiagnosticSamples()
+	if err != nil {
+		return nil, err
+	}
+	examples := make(map[string]string, len(records))
+	for _, record := range records {
+		examples[record[0]] = record[8]
+	}
+	return &Mock{counters: map[string]float64{}, examples: examples}, nil
 }
 
 // Fetcher adapts Value to a collector.Fetch returning one current reading.
@@ -34,124 +60,9 @@ func (m *Mock) Fetcher() collector.Fetch {
 	}
 }
 
-var diagnosticExamples = map[string]string{
-	"electrical_line_neutral":                     "OK",
-	"electrical_drive_supply":                     "Ein",
-	"electrical_fuse_f12":                         "OK",
-	"electrical_fuse_f14":                         "OK",
-	"electrical_fuse_f15":                         "OK",
-	"electrical_fuse_f16":                         "OK",
-	"electrical_switch_s143":                      "Ein",
-	"electrical_switch_s142":                      "Ein",
-	"electrical_switch_s145_service":              "Ein",
-	"electrical_switch_s149_cover":                "Ein",
-	"electrical_switch_s145_limiter":              "Ein",
-	"electrical_input_s701":                       "Aus",
-	"electrical_voltage_s701":                     "1.0492",
-	"electrical_voltage_s701_air":                 "7.80331",
-	"electrical_voltage_s702_air":                 "0.00146752",
-	"electrical_frequency_s703":                   "85.62",
-	"electrical_voltage_s703":                     "1.9412",
-	"electrical_input_s714":                       "Aus",
-	"electrical_input_s715":                       "Ein",
-	"electrical_input_s715_2":                     "Aus",
-	"electrical_frequency_s716":                   "29.409",
-	"electrical_heat_supply":                      "Ein",
-	"electrical_output_s144":                      "Aus",
-	"electrical_direction_s144":                   "Ein",
-	"electrical_current_s144":                     "0",
-	"electrical_power_s144":                       "0.044451",
-	"electrical_power_factor_s144":                "1",
-	"electrical_suction_output":                   "Aus",
-	"electrical_current_s152":                     "0",
-	"electrical_power_s152":                       "0.0114542",
-	"electrical_oxygen_sensor_resistance":         "200",
-	"electrical_oxygen_heater_voltage":            "13.108",
-	"electrical_oxygen_signal":                    "8.7",
-	"electrical_oxygen_corrected_signal":          "8.2",
-	"electrical_igniter_current":                  "0",
-	"electrical_extraction_motor_current":         "0",
-	"electrical_extraction_motor_minimum_current": "0.1",
-	"electrical_extraction_motor_rated_current":   "2.1",
-	"electrical_extraction_motor_maximum_current": "3",
-	"electrical_extraction_motor_heating":         "0.2",
-	"electrical_voltage_s513":                     "0.000736869",
-	"electrical_voltage_s514":                     "0.000702669",
-	"electrical_voltage_s515":                     "0.000820816",
-	"electrical_voltage_s516":                     "0.000699559",
-	"electrical_input_s513":                       "Aus",
-	"electrical_input_s514":                       "Aus",
-	"electrical_input_s515":                       "Aus",
-	"electrical_input_s516":                       "Aus",
-	"electrical_output_s2":                        "Ein",
-	"electrical_output_s3":                        "Aus",
-	"electrical_output_s4":                        "Aus",
-	"electrical_output_s5":                        "Aus",
-	"electrical_output_s10":                       "Aus",
-	"electrical_output_s6_la":                     "Aus",
-	"electrical_output_s6_lz":                     "Aus",
-	"electrical_output_s8_la":                     "Aus",
-	"electrical_output_s8_lz":                     "Aus",
-	"electrical_output_s7":                        "Ein",
-	"electrical_output_s149":                      "Aus",
-	"electrical_output_s152":                      "Aus",
-	"electrical_output_s153":                      "Ein",
-	"electrical_output_s150_a":                    "Aus",
-	"electrical_output_s150_z":                    "Aus",
-	"electrical_output_s147":                      "Ein",
-	"electrical_output_s151":                      "Aus",
-	"electrical_suction_turbine":                  "Aus",
-	"electrical_ignition_monitor":                 "OK",
-	"boiler_pump_mode":                            "Regeln",
-	"boiler_return_target":                        "60",
-	"boiler_temperature_target":                   "70",
-	"requested_temperature":                       "66",
-	"residual_oxygen_target":                      "8",
-	"igniter_state":                               "Aus",
-	"grate_state":                                 "Geschlossen",
-	"ash_removal_mode":                            "Bereit",
-	"temperature_limiter_trips":                   "0",
-	"safety_pump_starts":                          "0",
-	"low_return_events":                           "0",
-	"pellet_stock":                                "2759.3",
-	"pellet_extraction_mode":                      "Aus",
-	"hot_water_venting_cycles":                    "0",
-	"heating_circuit_operation":                   "Heizen",
-	"buffer_mode":                                 "Laden",
-	"buffer_consumer_1_demand":                    "Ja",
-	"buffer_consumer_1_target":                    "55",
-	"buffer_consumer_2_demand":                    "Ja",
-	"buffer_consumer_2_target":                    "43",
-	"boiler_pressure_minimum":                     "0.8",
-	"boiler_pressure_refill":                      "1.2",
-	"boiler_pressure_maximum":                     "2.8",
-	"boiler_minimum_flow":                         "0.32",
-	"boiler_minimum_runtime":                      "1800",
-	"boiler_minimum_power":                        "2.7",
-	"boiler_maximum_power":                        "9",
-	"pellet_consumption_correction":               "100",
-	"ash_box_emptying_threshold":                  "1300",
-	"pellet_stock_warning":                        "1000",
-	"low_heating_curve_mode":                      "Abschalten",
-	"heating_curve_cutoff":                        "30",
-	"flow_temperature_maximum":                    "65",
-	"hot_water_priority":                          "Nein",
-	"buffer_volume":                               "1000",
-	"buffer_effective_volume":                     "770",
-	"buffer_charge_duration_target":               "7200",
-	"buffer_minimum_temperature":                  "10",
-	"buffer_stop_temperature":                     "10",
-	"buffer_top_hysteresis":                       "6",
-	"buffer_extra_charge_schedule":                "Nein",
-	"buffer_complete_charge":                      "Nein",
-}
-
 // Value returns a generated value: counters increase, gauges vary in range.
 // ponytail: counters reset on restart; seed from the database if continuity matters.
 func (m *Mock) Value(cfg db.Configuration) (string, error) {
-	if value, found := diagnosticExamples[cfg.Name]; found {
-		return value, nil
-	}
 	switch cfg.Name {
 	case "heat_meter_flow":
 		return gauge(0.32, 0.8), nil
@@ -169,7 +80,7 @@ func (m *Mock) Value(cfg db.Configuration) (string, error) {
 		return gauge(0, 30), nil
 	case "pellets_since_ash_removal", "pellets_since_ash_box_emptied":
 		return m.tick(cfg.Name, rand.Float64()*0.4), nil
-	case "boiler_electrical_energy", "heating_system_electrical_energy":
+	case "boiler_electrical_energy", "heating_system_electrical_energy", "hot_water_volume":
 		return m.tick(cfg.Name, rand.Float64()*0.01), nil
 	case "mains_voltage":
 		return gauge(225, 240), nil
@@ -192,28 +103,6 @@ func (m *Mock) Value(cfg db.Configuration) (string, error) {
 		return m.tick(cfg.Name, float64(rand.Intn(2))), nil
 	case "boiler_temperature":
 		return gauge(60, 80), nil
-	case "heating_circuit_mode":
-		return "Ein [Heizen]", nil
-	case "heating_circuit_pump":
-		return "Ein", nil
-	case "hot_water_mode":
-		return "Bereit", nil
-	case "hot_water_volume":
-		return m.tick(cfg.Name, rand.Float64()*0.01), nil
-	case "heating_curve_at_plus_10":
-		return "40", nil
-	case "heating_curve_at_minus_10":
-		return "58", nil
-	case "heating_curve_slider":
-		return "-30", nil
-	case "flow_setback", "setback_limit":
-		return "10", nil
-	case "heating_limit":
-		return "15", nil
-	case "buffer_top_target":
-		return "61", nil
-	case "hot_water_target":
-		return "50", nil
 	case "buffer_top_temperature":
 		return gauge(60, 75), nil
 	case "buffer_upper_middle_temperature", "boiler_return_temperature":
@@ -230,15 +119,27 @@ func (m *Mock) Value(cfg db.Configuration) (string, error) {
 		return gauge(1.2, 1.8), nil
 	case "heat_energy":
 		return m.tick(cfg.Name, rand.Float64()*2), nil
-	case "buffer_charge", "boiler_pump_output":
+	case "buffer_charge",
+		"boiler_pump_output",
+		"boiler_electrical_power",
+		"hydraulic_electrical_power",
+		"firing_rate",
+		"pellet_feed_output",
+		"combustion_differential_pressure",
+		"hot_water_buffer_pump_output",
+		"hot_water_mixing_pump_output":
 		return gauge(0, 100), nil
 	case "exhaust_fan":
 		return gauge(0, 1400), nil
 	case "outside_temperature", "filtered_outside_temperature":
 		return gauge(-5, 25), nil
 	default:
-		if cfg.Unit.String == "s" {
+		if cfg.Unit.String == "s" && cfg.Name != "boiler_minimum_runtime" &&
+			cfg.Name != "buffer_charge_duration_target" {
 			return m.tick(cfg.Name, rand.Float64()*float64(cfg.PollInterval)), nil
+		}
+		if value, found := m.examples[cfg.Name]; found {
+			return value, nil
 		}
 		return gauge(0, 100), nil
 	}

@@ -97,7 +97,11 @@ func buildFetchers(
 		log.Println(
 			"DRY_RUN enabled: generating mock data for all modules, no external systems contacted",
 		)
-		mockFetch = mock.New().Fetcher()
+		generator, err := mock.New()
+		if err != nil {
+			return nil, fmt.Errorf("load mock readings: %w", err)
+		}
+		mockFetch = generator.Fetcher()
 	}
 
 	fetchers := map[string]collector.Fetch{}

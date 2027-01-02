@@ -20,7 +20,7 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 
 ## How it works
 
-- One `configuration` row per metric: `module`, `name`, `path`, `type` (`numeric` / `text`), `poll_interval` (seconds). Seeded in `internal/db/migrations/`.
+- One `configuration` row per metric: `module`, `name`, `path`, `type` (`numeric` / `text`), `poll_interval` (seconds). Migrations seed static metrics. Netatmo discovers sensors on each poll.
 - The collector groups metrics by interval and batch-inserts readings into `metric`.
 - Migrations (goose) are embedded and applied on startup.
 - New system = enum value + `configuration` rows (migration) + fetcher + a case in `cmd/collector/main.go`.
@@ -31,7 +31,8 @@ Grafana: http://localhost:3000 (`admin` / `GRAFANA_PASSWORD`, default `admin`).
 | -------- | ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `HEATER` | ETA ePE 9kW (ETAtouch)   | `GET /user/var<path>`, one value per call                           | [ETAtouch REST API](https://www.meineta.at/javax.faces.resource/downloads/ETA-RESTful-v1.2.pdf.xhtml?ln=default&v=0)                    |
 | `POWER`  | Salzburg Netz grid meter | `POST /api/v1/profile`, last 7 days of 15-minute samples each day   | [API description](https://www.salzburgnetz.at/content/dam/salzburgnetz/dokumente/service/Programmierschnittstelle_Beschreibung_API.pdf) |
-| `MOCK`   | -                        | `DRY_RUN=true` replaces every module with random values             | -                                                                                                                                       |
+| `NETATMO` | Weather station | `GET /api/getstationsdata` every five minutes | [Weather API](https://dev.netatmo.com/apidocumentation/weather) |
+| `MOCK`   | -                        | `DRY_RUN=true` simulates static metrics and skips Netatmo             | -                                                                                                                                       |
 
 **HEATER**
 
@@ -70,17 +71,34 @@ Open **Homepoll - ETA electricity** (`homepoll-eta-electricity`) for the heating
 - Consumption and cost use paired changes in the boiler and auxiliary energy counters. Both samples must be in range. Missing pairs, resets and gaps over 22.5 minutes are excluded. The daily breakdown uses the Vienna date of the interval end. The editable price defaults to the same example rate as the household dashboard.
 - The electrical diagnostics table includes all individual inputs, switches, fuses and outputs. Terminal names follow the ETA menu. Signal frequencies are sensor readings, not mains frequency.
 
+## Netatmo weather station (optional)
+
+Deploy once with `NETATMO_DIRECTORY` unset before enabling collection. After the first successful poll, rolling back requires a collector that recognizes `NETATMO`.
+
+1. Create an application in [Netatmo My apps](https://dev.netatmo.com/apps/). In the token generator select only `read_station`.
+2. Outside the repository, create a private directory (mode `0700`) with a file named `credentials.json` (mode `0600`). Give the collector ownership of both (user 65532 in the container). Use a separate token for each installation. The collector replaces this file when the refresh token changes.
+
+   ```json
+   {"client_id":"...","client_secret":"...","refresh_token":"..."}
+   ```
+
+3. Set `NETATMO_DIRECTORY` to the absolute directory path in the local environment or, for deployment, as a GitHub Actions variable pointing to the directory on the Docker host. Restart or redeploy the collector.
+4. Give each module a distinct room or floor name in Netatmo. Pair additional indoor modules there at any time. Homepoll uses the sensor timestamp, skips unreachable modules and preserves history across renames. Polling collects the latest sample only, without backfilling outages.
+
+The **Heater** dashboard compares room temperatures with a 21 °C reference and shows humidity, carbon dioxide and outdoor temperature. The reference does not change boiler settings. Use `list_metrics` to find all stored readings, including noise, atmospheric pressure, battery percentage and radio or Wi-Fi status where available.
+
 ## Configuration (`.env`)
 
 | Variable                                                  | Default                                                     | Notes                                                         |
 | --------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| `DRY_RUN`                                                 | `false`                                                     | Mock data for every module                                    |
+| `DRY_RUN`                                                 | `false`                                                     | Simulate static metrics and skip Netatmo                                    |
 | `POSTGRES_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_DB` | `localhost` / `5432` / `homepoll` / `homepoll` / `homepoll` |                                                               |
 | `POSTGRES_SSLMODE`                                        | `disable`                                                   |                                                               |
 | `GRAFANA_PASSWORD`                                        | `admin`                                                     |                                                               |
 | `ETA_HOST` / `ETA_PORT`                                   | `192.168.1.142` / `8080`                                    |                                                               |
 | `POWER_HOST`                                              | `https://api.salzburgnetz.at`                               |                                                               |
 | `POWER_TOKEN`, `POWER_GPNR`, `POWER_ZP`                   | -                                                           | Required for POWER                                            |
+| `NETATMO_DIRECTORY` | - | Private writable credentials directory. Empty disables collection. |
 | `MCP_ADDR`                                                | -                                                           | Serve MCP over HTTP, e.g. `127.0.0.1:8080`; empty disables it |
 | `MCP_TOKEN`                                               | -                                                           | Required with `MCP_ADDR`                                      |
 

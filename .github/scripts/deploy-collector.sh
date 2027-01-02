@@ -54,6 +54,10 @@ elif [ -n "$publish" ]; then
   done
 fi
 
+if [ -n "${NETATMO_DIRECTORY:-}" ]; then
+  set -- "$@" --mount "type=bind,src=$NETATMO_DIRECTORY,dst=/netatmo" -e NETATMO_DIRECTORY=/netatmo
+fi
+
 printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$DEPLOY_ACTOR" --password-stdin
 docker pull "$image"
 

@@ -130,6 +130,7 @@ jobs:
           # <tailscale-ip>:8080,<lan-ip>:8080 (only one with host networking).
           # Trusted networks only, never 0.0.0.0. Empty disables MCP.
           MCP_PUBLISH: ${{ vars.MCP_PUBLISH }}
+          NETATMO_DIRECTORY: ${{ vars.NETATMO_DIRECTORY }}
           # Secrets
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POWER_TOKEN: ${{ secrets.POWER_TOKEN }}
@@ -140,7 +141,7 @@ jobs:
           host: ${{ vars.DEPLOY_HOST }}
           username: ${{ vars.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: GHCR_TOKEN,DEPLOY_COMMIT,DEPLOY_ACTOR,POSTGRES_HOST,POSTGRES_PORT,POSTGRES_USER,POSTGRES_PASSWORD,POSTGRES_DB,ETA_HOST,ETA_PORT,POWER_HOST,POWER_TOKEN,POWER_GPNR,POWER_ZP,DOCKER_NETWORK,MCP_PUBLISH,MCP_TOKEN
+          envs: GHCR_TOKEN,DEPLOY_COMMIT,DEPLOY_ACTOR,POSTGRES_HOST,POSTGRES_PORT,POSTGRES_USER,POSTGRES_PASSWORD,POSTGRES_DB,ETA_HOST,ETA_PORT,POWER_HOST,POWER_TOKEN,POWER_GPNR,POWER_ZP,DOCKER_NETWORK,NETATMO_DIRECTORY,MCP_PUBLISH,MCP_TOKEN
           script_path: .github/scripts/deploy-collector.sh
       - name: Deploy Grafana files
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0

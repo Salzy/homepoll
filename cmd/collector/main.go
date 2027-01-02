@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,6 +25,7 @@ import (
 	"homepoll/internal/eta"
 	"homepoll/internal/mcp"
 	"homepoll/internal/mock"
+	"homepoll/internal/netatmo"
 	"homepoll/internal/power"
 )
 
@@ -67,6 +70,11 @@ func run() error {
 		return fmt.Errorf("list configurations: %w", err)
 	}
 
+	// Netatmo discovers its own metrics in a single request per poll.
+	configs = slices.DeleteFunc(
+		configs,
+		func(c db.Configuration) bool { return c.Module == "NETATMO" },
+	)
 	fetchers, err := buildFetchers(cfg, configs)
 	if err != nil {
 		return err
@@ -77,11 +85,16 @@ func run() error {
 	}
 
 	log.Printf("collecting %d metrics across %d modules", len(configs), len(fetchers))
+	var workers sync.WaitGroup
 	schedules := map[string]collector.Schedule{}
 	if !cfg.DryRun {
 		schedules["POWER"] = power.Schedule(queries)
+		if cfg.NetatmoDirectory != "" {
+			workers.Go(func() { netatmo.Run(ctx, queries, cfg.NetatmoDirectory) })
+		}
 	}
 	collector.Run(ctx, queries, configs, fetchers, schedules)
+	workers.Wait()
 	log.Println("shutting down")
 	return nil
 }

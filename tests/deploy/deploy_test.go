@@ -107,7 +107,7 @@ func TestDeployCollector(t *testing.T) {
 				"PATH="+directory+string(os.PathListSeparator)+os.Getenv("PATH"),
 				"DOCKER_CALLS="+callsPath, "SCENARIO="+testCase.scenario,
 				"GHCR_TOKEN=example", "DEPLOY_ACTOR=example", "DEPLOY_COMMIT=next",
-				"DOCKER_NETWORK=host", "MCP_PUBLISH=",
+				"DOCKER_NETWORK=host", "MCP_PUBLISH=", "NETATMO_DIRECTORY=/srv/netatmo",
 			)
 			output, operationError := command.CombinedOutput()
 			if (operationError != nil) != testCase.wantFailure {
@@ -123,6 +123,13 @@ func TestDeployCollector(t *testing.T) {
 				t.Fatalf("read Docker calls: %v\n%s", operationError, output)
 			}
 			remaining := string(calls)
+			if !testCase.wantFailure &&
+				!strings.Contains(
+					remaining,
+					"--mount type=bind,src=/srv/netatmo,dst=/netatmo -e NETATMO_DIRECTORY=/netatmo",
+				) {
+				t.Fatal("missing Netatmo credentials mount")
+			}
 			for _, call := range testCase.wantCalls {
 				var found bool
 				_, remaining, found = strings.Cut(remaining, call+"\n")

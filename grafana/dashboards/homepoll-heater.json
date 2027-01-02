@@ -417,6 +417,15 @@
             "uid": "homepoll_pg"
           },
           "rawSql": "WITH bucket AS (SELECT $__unixEpochFrom()::double precision AS range_start, greatest(($__unixEpochTo() - $__unixEpochFrom()) / 12.0, 1) AS width) SELECT to_timestamp(bucket.range_start + (floor((extract(epoch FROM m.recorded_at) - bucket.range_start) / bucket.width) + 0.5) * bucket.width) AS time, percentile_cont(0.5) WITHIN GROUP (ORDER BY m.value_num) AS \"Median\" FROM metric m JOIN configuration c ON c.id = m.configuration_id CROSS JOIN bucket WHERE c.name = 'outside_temperature' AND $__timeFilter(m.recorded_at) GROUP BY 1 ORDER BY 1"
+        },
+        {
+          "refId": "C",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS value, c.description AS metric\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'NETATMO' AND c.path = 'outdoor/temperature' AND $__timeFilter(m.recorded_at)\nORDER BY 1, 3"
         }
       ]
     },
@@ -766,6 +775,166 @@
           "editorMode": "code",
           "rawQuery": true,
           "rawSql": "SELECT c.name AS \"Reading\", coalesce(latest.value_text, latest.value_num::text) AS \"Value\",\n       c.unit AS \"Unit\",\n       CASE WHEN latest.recorded_at IS NULL THEN 'Missing'\n            WHEN latest.recorded_at < $__timeTo()::timestamptz - c.poll_interval * interval '2 seconds' THEN 'Stale'\n            ELSE 'Current' END AS \"Status\",\n       latest.recorded_at AS \"Recorded\", c.description AS \"Description\"\nFROM configuration c\nLEFT JOIN LATERAL (\n  SELECT recorded_at, value_num, value_text\n  FROM metric\n  WHERE configuration_id = c.id AND recorded_at <= $__timeTo()::timestamptz\n  ORDER BY recorded_at DESC LIMIT 1\n) latest ON true\nWHERE c.module = 'HEATER'\nORDER BY c.name"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Netatmo - Room temperature (21 °C target)",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 74
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "custom": {
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 21
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS value, c.description AS metric\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'NETATMO' AND c.path = 'indoor/temperature' AND $__timeFilter(m.recorded_at)\nORDER BY 1, 3"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Netatmo - Relative humidity",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 82
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "custom": {
+            "showPoints": "never",
+            "spanNulls": 900000
+          }
+        }
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS value, c.description AS metric\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'NETATMO' AND c.path = 'indoor/humidity' AND $__timeFilter(m.recorded_at)\nORDER BY 1, 3"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Netatmo - Carbon dioxide",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 82
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "homepoll_pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ppm",
+          "decimals": 0,
+          "custom": {
+            "showPoints": "never",
+            "spanNulls": 900000
+          }
+        }
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "homepoll_pg"
+          },
+          "rawSql": "SELECT m.recorded_at AS time, m.value_num AS value, c.description AS metric\nFROM metric m JOIN configuration c ON c.id = m.configuration_id\nWHERE c.module = 'NETATMO' AND c.path = 'indoor/co2' AND $__timeFilter(m.recorded_at)\nORDER BY 1, 3"
         }
       ]
     }

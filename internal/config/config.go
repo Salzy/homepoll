@@ -9,15 +9,16 @@ import (
 
 // Config holds the runtime configuration loaded from environment variables.
 type Config struct {
-	DryRun       bool
-	DSN          string
-	ETABaseURL   string
-	PowerBaseURL string
-	PowerToken   string
-	PowerGPNR    string
-	PowerZP      string
-	MCPAddr      string
-	MCPToken     string
+	DryRun           bool
+	DSN              string
+	ETABaseURL       string
+	PowerBaseURL     string
+	PowerToken       string
+	PowerGPNR        string
+	PowerZP          string
+	NetatmoDirectory string
+	MCPAddr          string
+	MCPToken         string
 }
 
 // Load reads configuration from the environment, applying defaults.
@@ -30,12 +31,13 @@ func Load() Config {
 			env("ETA_HOST", "192.168.1.142"),
 			env("ETA_PORT", "8080"),
 		),
-		PowerBaseURL: env("POWER_HOST", "https://api.salzburgnetz.at"),
-		PowerToken:   env("POWER_TOKEN", ""),
-		PowerGPNR:    env("POWER_GPNR", ""),
-		PowerZP:      env("POWER_ZP", ""),
-		MCPAddr:      env("MCP_ADDR", ""),
-		MCPToken:     env("MCP_TOKEN", ""),
+		PowerBaseURL:     env("POWER_HOST", "https://api.salzburgnetz.at"),
+		PowerToken:       env("POWER_TOKEN", ""),
+		PowerGPNR:        env("POWER_GPNR", ""),
+		PowerZP:          env("POWER_ZP", ""),
+		NetatmoDirectory: os.Getenv("NETATMO_DIRECTORY"),
+		MCPAddr:          env("MCP_ADDR", ""),
+		MCPToken:         env("MCP_TOKEN", ""),
 	}
 }
 
